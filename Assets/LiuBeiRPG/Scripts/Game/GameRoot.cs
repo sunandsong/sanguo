@@ -36,6 +36,7 @@ namespace LiuBeiRPG.Game
         Party party;
         StoryFlags flags;
         Chapter1 chapter;
+        Chapter2 chapter2;
 
         public Party Party { get { return party; } }
         public StoryFlags Flags { get { return flags; } }
@@ -62,6 +63,7 @@ namespace LiuBeiRPG.Game
             choice = null;
             chestFx = null;
             chapter = new Chapter1(this);
+            LinkChapters();
             mode = Mode.Map;
             chapter.Begin();
             if (Application.isEditor && DevStartAtField)
@@ -71,6 +73,17 @@ namespace LiuBeiRPG.Game
                 chapter.SkipToField();
             }
         }
+
+        /// <summary>各章接起来：第一章郊外南口 → 第二章青州地界，青州地界北口 → 回郊外。</summary>
+        void LinkChapters()
+        {
+            chapter2 = new Chapter2(this);
+            chapter.Next = chapter2;
+            chapter2.FieldBack = chapter.Field;
+        }
+
+        /// <summary>全部章节的地图（存档按 Id 找）。</summary>
+        IEnumerable<MapData> AllMaps { get { foreach (var m in chapter.AllMaps) yield return m; foreach (var m in chapter2.AllMaps) yield return m; } }
 
         // ponytail: 调试开关，编辑器里新游戏直接从城外开始（城内剧情算走完）；测完城内剧情改回 false
         const bool DevStartAtField = true;
@@ -161,7 +174,7 @@ namespace LiuBeiRPG.Game
                     if (key == InputKey.Confirm) { mode = Mode.Map; chapter.RespawnAfterDefeat(); }
                     break;
                 case Mode.ChapterClear:
-                    if (key == InputKey.Confirm) mode = Mode.Title;
+                    if (key == InputKey.Confirm) mode = Mode.Map;   // 过场看完接着玩
                     break;
             }
         }
@@ -440,9 +453,9 @@ namespace LiuBeiRPG.Game
             Gfx.Text(new Rect(0, oy + 150, Gfx.VW, 60), clearTitle, 42, new Color(1f, 0.85f, 0.35f), TextAnchor.MiddleCenter);
             Gfx.Text(new Rect(0, oy + 230, Gfx.VW, 30),
                 "全军等级 " + party.Level + "　　金钱 " + party.Gold, 20, Color.white, TextAnchor.MiddleCenter);
-            Gfx.Text(new Rect(0, oy + 280, Gfx.VW, 30), clearHint + "（敬请期待）", 22, new Color(0.7f, 0.85f, 1f), TextAnchor.MiddleCenter);
-            Gfx.Text(new Rect(0, oy + 400, Gfx.VW, 30), "按确认键回到标题", 18, new Color(1, 1, 1, 0.7f), TextAnchor.MiddleCenter);
-            if (Gfx.Clicked(new Rect(0, 0, Gfx.VW, Gfx.VH))) mode = Mode.Title;
+            Gfx.Text(new Rect(0, oy + 280, Gfx.VW, 30), clearHint, 22, new Color(0.7f, 0.85f, 1f), TextAnchor.MiddleCenter);
+            Gfx.Text(new Rect(0, oy + 400, Gfx.VW, 30), "按确认键继续", 18, new Color(1, 1, 1, 0.7f), TextAnchor.MiddleCenter);
+            if (Gfx.Clicked(new Rect(0, 0, Gfx.VW, Gfx.VH))) mode = Mode.Map;
         }
     }
 }

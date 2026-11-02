@@ -146,10 +146,11 @@ namespace LiuBeiRPG.Core
             };
         }
 
-        // ---------- 第二章「黄巾之乱」的编队（青州、广宗，设计文档 4.3）；地图还没做 ----------
-        public static List<General> QingzhouGate()
+        // ---------- 第二章「黄巾之乱」的编队（设计文档 4.3：张宝 7、张梁 8、张角 10） ----------
+        /// <summary>青州城外的黄巾大营：张宝（妖术）带两个术士。</summary>
+        public static List<General> QingzhouSiege()
         {
-            return new List<General> { new General(HuangJinLiShi, 5), new General(ZhangLiang, 7), new General(HuangJinBing, 5), new General(HuangJinShuShi, 5) };
+            return new List<General> { new General(HuangJinLiShi, 6), new General(HuangJinShuShi, 6), new General(ZhangBao, 7), new General(HuangJinShuShi, 6), new General(HuangJinBing, 6) };
         }
         public static List<General> GuangzongBoss()
         {

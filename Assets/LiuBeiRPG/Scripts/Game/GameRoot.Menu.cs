@@ -353,7 +353,7 @@ namespace LiuBeiRPG.Game
         void DrawQuests(Rect area)
         {
             float x0 = area.x + 16, w = area.width - 32, y = area.y;
-            var list = chapter.Quests.FindAll(q => q.Taken);
+            var list = new List<Quest>(chapter.Quests); list.AddRange(chapter2.Quests); list = list.FindAll(q => q.Taken);
             list.Sort((a, b) => a.Done.CompareTo(b.Done));
             if (list.Count == 0)
             {
@@ -529,7 +529,9 @@ namespace LiuBeiRPG.Game
             currentDialogue = null;
             choice = null;
             chapter = new Chapter1(this);
-            var target = chapter.AllMaps.Find(m => m.Id == s.Map) ?? chapter.AllMaps.Find(m => m.Name == s.Map) ?? chapter.Town;   // 旧档存的是地图名
+            LinkChapters();
+            var all = new List<MapData>(AllMaps);
+            var target = all.Find(m => m.Id == s.Map) ?? all.Find(m => m.Name == s.Map) ?? chapter.Town;   // 旧档存的是地图名
             Warp(target, s.X, s.Y);
             Note("读档完成。", null);
         }
