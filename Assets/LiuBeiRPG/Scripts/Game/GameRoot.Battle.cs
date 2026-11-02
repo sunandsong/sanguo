@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using LiuBeiRPG.Core;
+using LiuBeiRPG.World;
 using Puppet;
 
 namespace LiuBeiRPG.Game
@@ -58,7 +59,7 @@ namespace LiuBeiRPG.Game
             if (battlePuppets.TryGetValue(g, out a)) return a;
             try
             {
-                a = PuppetActor.Load(g.Def.Id == "hjb" ? "huangjin" : g.Def.Id);   // 黄巾兵的骨骼角色叫 huangjin
+                a = PuppetActor.Load(g.Def.SkinOrId);   // 没有专属角色的借现成的（GeneralDef.Skin）
                 a.Facing = enemy ? "side" : "left";
                 string w;
                 if (!enemy) a.Equip(g.WeaponSprite);   // 和地图上一样
@@ -71,7 +72,9 @@ namespace LiuBeiRPG.Game
 
         public void StartBattle(List<General> enemies, bool isBoss, Action onVictory = null)
         {
-            battle = new BattleSystem(party, enemies, isBoss, rng);
+            var captured = new HashSet<string>();
+            foreach (var f in flags.All) if (f.StartsWith("cap_")) captured.Add(f.Substring(4));
+            battle = new BattleSystem(party, enemies, isBoss, rng, captured);
             onBattleVictory = onVictory;
             mode = Mode.Battle;
             battleEnter = Time.time;
@@ -312,12 +315,38 @@ namespace LiuBeiRPG.Game
         {
             var victory = battle.Result == BattleResult.Victory;
             var cb = onBattleVictory;
+            var captured = new List<General>(battle.Captured);
             battle = null;
             onBattleVictory = null;
             foreach (var m in party.Members) m.Defending = false;
             mode = Mode.Map;
             stepsSinceBattle = 0;
-            if (victory && cb != null) cb();
+            if (!victory) return;
+            OfferCapture(captured, 0, cb);
+        }
+
+        /// <summary>招降（吞食天地）：捉到的敌将一个个问要不要收，问完了再走剧情回调。</summary>
+        void OfferCapture(List<General> captured, int i, Action then)
+        {
+            if (i >= captured.Count) { if (then != null) then(); return; }
+            var g = captured[i];
+            flags.Set("cap_" + g.Def.Id);   // 收不收都只问这一次
+            Say(new List<DialogueLine> { new DialogueLine(null, "捉住了敌将 " + g.Name + "！"), new DialogueLine(g.Name, "……罢了，败在诸位手下，无话可说。") }, () =>
+                Choose("招降 " + g.Name + "，让他入队？", new[] { "招降", "放了" }, k =>
+                {
+                    if (k == 0)
+                    {
+                        var recruit = new General(GameDatabase.Find(g.Def.Id) ?? g.Def);
+                        party.Add(recruit);
+                        bool stored = party.Stored.Contains(recruit);
+                        Say(new List<DialogueLine>
+                        {
+                            new DialogueLine(g.Name, "承蒙不杀，愿效犬马之劳！"),
+                            new DialogueLine(null, g.Name + " 加入队伍！" + (stored ? "（队伍已满，暂放后方）" : "")),
+                        }, () => OfferCapture(captured, i + 1, then));
+                    }
+                    else Say(new List<DialogueLine> { new DialogueLine(g.Name, "多谢不杀之恩……"), new DialogueLine(null, g.Name + " 走了。") }, () => OfferCapture(captured, i + 1, then));
+                }));
         }
 
         // ---------------- 菜单 ----------------
@@ -561,7 +590,7 @@ namespace LiuBeiRPG.Game
         const float UnitH = 100f;   // 战场上一个人约 100 高（原图约 950 像素）
         const float BossScale = 1.35f;   // Boss 画大这么多
 
-        float HeightOf(General g) { return g != null && g.Def.IsBoss ? UnitH * BossScale : UnitH; }
+        float HeightOf(General g) { return g != null && g.Def.IsBoss && battle != null && !battle.Players.Contains(g) ? UnitH * BossScale : UnitH; }
         const float OutlinePx = 1.8f;  // 人物描边粗细
 
         /// <summary>战场：敌人在左边竖排一列（脸朝右），我方在右边竖排一列（脸朝左），越靠下越近、越后画。</summary>

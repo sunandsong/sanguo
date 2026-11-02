@@ -38,6 +38,18 @@ namespace LiuBeiRPG.World
             { 'g', new TileInfo(true,  "#a07a4a", "门") { Sprite = "city_gate" } },  // 城门（出城）
             { 't', new TileInfo(true,  "#a07a4a", "城") { Sprite = "town_entrance" } },  // 野外 → 回城
             { 'C', new TileInfo(false, "#7a2e2e", "营") },               // 黄巾营寨（整张贴图见 MapData.Props）
+            // 没有原画的地图用色块（徐州城、青州城、大兴山、铁门峡、洞窟）。等出了图再换成 Art
+            { 'o', new TileInfo(true,  "#c9a070") },                    // 室内木地板
+            { 'W', new TileInfo(false, "#5a3f2e") },                    // 室内墙
+            { 'c', new TileInfo(true,  "#6a5e58", null, true) },        // 洞窟地面（遇敌）
+            { 'r', new TileInfo(false, "#3a3230", "岩") },              // 洞窟岩壁
+            { 'x', new TileInfo(false, "#1e2a3a") },                    // 洞窟深渊 / 断桥缺口
+            { 'b', new TileInfo(true,  "#9a7a4a") },                    // 木板桥
+            { 'G', new TileInfo(false, "#8a6a3a", "殿") },              // 宫殿 / 府门（撞上去进屋，见各图 OnTouch）
+            { 'D', new TileInfo(false, "#7a5a3a", "门") },              // 普通房门（撞上去进屋）
+            { 's', new TileInfo(true,  "#a89a7a") },                    // 城内石板地
+            { 'k', new TileInfo(false, "#6a6a6a", "墙") },              // 城墙
+            { 'e', new TileInfo(true,  "#8a7a5a", "口") },              // 地图出口（走上去换图，见各图 OnStep）
         };
 
         public static TileInfo Get(char c)

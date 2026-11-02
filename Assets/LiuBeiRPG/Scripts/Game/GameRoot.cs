@@ -232,7 +232,10 @@ namespace LiuBeiRPG.Game
         static readonly Dictionary<string, string> PortraitIds = new Dictionary<string, string>
         {
             { "刘备", "liubei" }, { "关羽", "guanyu" }, { "张飞", "zhangfei" }, { "母亲", "muqin" },
-            { "守卫", "shouwei" }, { "张世平", "huolang" }, { "店小二", "xiaoer" }, { "逃难村民", "nanmin" },
+            { "守卫", "shouwei" }, { "张世平", "huolang" }, { "店小二", "xiaoer" }, { "逃难村民", "nanmin" }, { "难民", "nanmin" },
+            // 没有专属半身像的借现成角色（招降对话、第二章用）
+            { "糜竺", "shangren" }, { "韩忠", "hjtm" }, { "黄巾头目", "hjtm" }, { "张梁", "hjtm" }, { "张角", "hjss" }, { "张宝", "hjss" },
+            { "程远志", "chengyuanzhi" }, { "邓茂", "dengmao" },
         };
         readonly Dictionary<string, PuppetActor> portraits = new Dictionary<string, PuppetActor>();
         DialogueLine shownLine;   // 正在打字的那句

@@ -161,6 +161,7 @@ namespace LiuBeiRPG.Game
                 switch (spell.Id)
                 {
                     case "huoji":   // 火箭飞过去，炸开一团火
+                    case "lianhuo": // 炼火：同火计，每队一支
                         flips.Add(new Flip { Sheet = "fire_arrow", From = hand, To = chest, Start = now, Dur = 0.35f, Width = h * 1.1f, PivotY = FxPivot["fire_arrow"], Loop = true, Aim = true });
                         At(now + 0.35f, () => { AddFx("fire_burst", foot, 0.6f, h * 1.6f); Sfx.Play("fire_burst", 1f, 0.1f); Hit(tg); });
                         break;
@@ -181,6 +182,7 @@ namespace LiuBeiRPG.Game
                         At(now + i * 0.06f, () => { AddFx("heal_light", foot, 0.8f, h * 1.3f); Sfx.Play("rally", 0.8f); Hit(tg); });
                         break;
                     case "yaoshu":  // 符纸飞过去，紫雾里劈下闪电
+                    case "luolei":  // 落雷：借妖术的闪电
                         flips.Add(new Flip { Prop = Gfx.Tex("Art/fx/prop_talisman"), From = hand, To = chest, Start = now, Dur = 0.4f, Width = h * 0.45f, Spin = 360f });
                         At(now + 0.4f, () => { AddFx("hex_storm", foot, 0.8f, h * 1.8f); Sfx.Play("hex_thunder", 1f, 0.1f); Hit(tg); });
                         break;

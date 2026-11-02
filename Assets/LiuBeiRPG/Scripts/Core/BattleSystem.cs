@@ -47,8 +47,9 @@ namespace LiuBeiRPG.Core
 
         readonly Random rng;
 
-        public BattleSystem(Party party, List<General> enemies, bool isBoss, Random rng)
+        public BattleSystem(Party party, List<General> enemies, bool isBoss, Random rng, HashSet<string> alreadyCaptured = null)
         {
+            AlreadyCaptured = alreadyCaptured ?? new HashSet<string>();
             Party = party;
             Players = party.Fighters();
             Enemies = enemies;
@@ -253,6 +254,8 @@ namespace LiuBeiRPG.Core
         /// <summary>胜利后发放经验和金钱。</summary>
         public int RewardExp, RewardGold;   // GrantRewards 之后可读，结算面板用
         public readonly List<string> RewardItems = new List<string>();   // 掉落（已放进行囊的物品 Id，同种可重复）
+        public readonly List<General> Captured = new List<General>();     // 这一仗捉到的敌将（GameRoot 战后问招降）
+        public readonly HashSet<string> AlreadyCaptured;                  // 以前捉过 / 招降过的，不再捉（Id）
 
         public List<BattleEvent> GrantRewards()
         {
@@ -275,6 +278,14 @@ namespace LiuBeiRPG.Core
                     Party.Items.Add(e.Def.Junk);
                     RewardItems.Add(e.Def.Junk);
                 }
+            // 捕获：标了 Capturable 的敌将按概率被捉（Boss 战必捉），同一个人只捉一次
+            Captured.Clear();
+            foreach (var e in Enemies)
+            {
+                if (!e.Def.Capturable || AlreadyCaptured.Contains(e.Def.Id) || Captured.Exists(c => c.Def.Id == e.Def.Id)) continue;
+                if (IsBoss || rng.NextDouble() < e.Def.CaptureRate) Captured.Add(e);
+            }
+            foreach (var c in Captured) events.Add(new BattleEvent("捉住了 " + c.Name + "！"));
             foreach (var m in Party.GainExp(exp)) events.Add(new BattleEvent(m));
             return events;
         }

@@ -27,6 +27,11 @@ namespace LiuBeiRPG.Core
         public string Junk;             // 必掉的材料杂物 Id（每个敌人掉一件），null = 不掉
         public string[] Tactics = new string[0]; // 敌方可用的策略
         public bool IsBoss;
+        public string Skin;             // 骨骼角色名；空 = 用 Id。没有专属角色的武将借一个现成的（韩忠借黄巾兵、糜竺借商人）
+        public bool Capturable;         // 败走后可能被捉，战后问要不要招降（吞食天地的招降）
+        public double CaptureRate = 0.4;   // 被捉的概率；Boss 战里的敌将 100%
+
+        public string SkinOrId { get { return Skin ?? Id; } }
     }
 
     /// <summary>战斗中/队伍中的武将实例。</summary>

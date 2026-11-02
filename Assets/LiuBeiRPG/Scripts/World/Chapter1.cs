@@ -18,6 +18,8 @@ namespace LiuBeiRPG.World
         public readonly MapData Tavern;
         public readonly MapData Inn;
         public readonly MapData Inn2F;
+        /// <summary>这一章所有地图（存档按 Id 找）。</summary>
+        public readonly List<MapData> AllMaps = new List<MapData>();
 
         // 剧情标记
         const string F_Notice = "c1_notice";
@@ -48,6 +50,7 @@ namespace LiuBeiRPG.World
             Tavern = BuildTavern();
             Inn = BuildInn();
             Inn2F = BuildInn2F();
+            AllMaps.AddRange(new[] { Town, Field, Home, Tavern, Inn, Inn2F });
         }
 
         public int StartX { get { return 5; } }

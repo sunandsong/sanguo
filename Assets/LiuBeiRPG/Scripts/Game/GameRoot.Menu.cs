@@ -483,11 +483,10 @@ namespace LiuBeiRPG.Game
             public int X, Y;
         }
 
-        MapData[] ChapterMaps { get { return new[] { chapter.Town, chapter.Field, chapter.Home, chapter.Tavern, chapter.Inn, chapter.Inn2F }; } }
 
         void SaveGame()
         {
-            var s = new SaveData { Level = party.Level, Exp = party.Exp, Gold = party.Gold, TP = party.TP, Map = map.Name, X = px, Y = py };
+            var s = new SaveData { Level = party.Level, Exp = party.Exp, Gold = party.Gold, TP = party.TP, Map = map.Id, X = px, Y = py };
             foreach (var m in party.Members)
                 s.Members.Add(new SavedMember { Id = m.Def.Id, Soldiers = m.Soldiers, Gear = m.Gear });
             s.Flags.AddRange(flags.All);
@@ -512,10 +511,9 @@ namespace LiuBeiRPG.Game
             party.TP = s.TP;
             party.Items.AddRange(s.Items);
             party.Learned.UnionWith(s.Learned);
-            var defs = new[] { GameDatabase.LiuBei, GameDatabase.GuanYu, GameDatabase.ZhangFei };
             foreach (var sm in s.Members)
             {
-                var def = Array.Find(defs, d => d.Id == sm.Id);
+                var def = GameDatabase.Find(sm.Id);
                 if (def == null) continue;
                 var g = new General(def, s.Level);   // 兵力上限按等级算，不读存档（旧档是按老公式存的）
                 g.Soldiers = Math.Min(sm.Soldiers, g.MaxSoldiers);
@@ -523,6 +521,7 @@ namespace LiuBeiRPG.Game
                 if (g.Weapon == null && sm.WeaponBonus > 0) g.Weapon = ItemDb.Signature(def.Id).Id;   // 旧档：受赠过就是专属兵器
                 party.Members.Add(g);
             }
+            if (party.Members.Count == 0) party.Members.Add(new General(GameDatabase.LiuBei, s.Level));   // 坏档保底
             party.Strategist = party.Members.Find(m => m.Def.Id == s.Strategist);
             flags = new StoryFlags();
             foreach (var f in s.Flags) flags.Set(f);
@@ -530,7 +529,7 @@ namespace LiuBeiRPG.Game
             currentDialogue = null;
             choice = null;
             chapter = new Chapter1(this);
-            var target = Array.Find(ChapterMaps, m => m.Name == s.Map) ?? chapter.Town;
+            var target = chapter.AllMaps.Find(m => m.Id == s.Map) ?? chapter.AllMaps.Find(m => m.Name == s.Map) ?? chapter.Town;   // 旧档存的是地图名
             Warp(target, s.X, s.Y);
             Note("读档完成。", null);
         }

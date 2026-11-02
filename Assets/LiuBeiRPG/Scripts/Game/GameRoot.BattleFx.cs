@@ -210,6 +210,7 @@ namespace LiuBeiRPG.Game
             switch (id)
             {
                 case "huoji":   // 火计：一团往上窜的火星
+                case "lianhuo":
                     for (int i = 0; i < 36; i++)
                         AddSpark(chest + new Vector2(Rnd(-26f, 26f), Rnd(-10f, 40f)), new Vector2(Rnd(-60f, 60f), Rnd(-260f, -80f)),
                             Rnd(0.4f, 0.8f), Rnd(6f, 16f), -150f, Color.Lerp(new Color(1f, 0.85f, 0.2f), new Color(1f, 0.25f, 0.05f), Rnd(0f, 1f)));
@@ -223,6 +224,7 @@ namespace LiuBeiRPG.Game
                     Dust(foot, -1f);
                     break;
                 case "yaoshu":  // 妖术：一团慢慢散开的紫雾
+                case "luolei":
                     for (int i = 0; i < 14; i++)
                         AddSpark(chest + new Vector2(Rnd(-20f, 20f), Rnd(-20f, 20f)), new Vector2(Rnd(-50f, 50f), Rnd(-50f, 20f)),
                             Rnd(0.7f, 1.0f), Rnd(28f, 50f), 0f, new Color(0.55f, 0.2f, 0.75f, 0.45f));

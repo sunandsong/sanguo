@@ -42,6 +42,21 @@ namespace LiuBeiRPG.Core
             else Members.Add(g);
         }
 
+        public General Find(string id) { return Members.Find(m => m.Def.Id == id) ?? Stored.Find(m => m.Def.Id == id); }
+        public bool Has(string id) { return Find(id) != null; }
+
+        /// <summary>离队（刘备当城主、吕布叛变）：从队里拿掉，后方有人就顶上来。</summary>
+        public General Remove(string id)
+        {
+            var g = Find(id);
+            if (g == null) return null;
+            Members.Remove(g);
+            Stored.Remove(g);
+            if (strategist == g) strategist = null;
+            if (Members.Count < MaxMembers && Stored.Count > 0) { Members.Add(Stored[0]); Stored.RemoveAt(0); }
+            return g;
+        }
+
         /// <summary>这一仗上场的：活着的前 5 个。</summary>
         public List<General> Fighters()
         {
