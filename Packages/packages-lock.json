@@ -1,7 +1,7 @@
 {
   "dependencies": {
     "com.sunandsong.puppet": {
-      "version": "file:/Users/songzhang/Desktop/sanguoguge/Packages/com.sunandsong.puppet",
+      "version": "file:/Users/zhangsong/Desktop/sanguo/Packages/com.sunandsong.puppet",
       "depth": 0,
       "source": "local",
       "dependencies": {}
