@@ -571,9 +571,9 @@ namespace LiuBeiRPG.Game
             float cy = 38;
             Rect cap;
             if (Gfx.TryCapsule(out cap)) cy = cap.center.y;
-            // 皮影剪纸（Theme）：绛红剪纸牌 + 左侧金菱形
-            var r = Theme.Surface(new Rect(Gfx.SafeArea.x + 16, cy - 28, 180, 56), Theme.Plate, 1f, false, false, true);
-            Gfx.Text(new Rect(r.x + 14, r.y, r.width - 14, r.height), map.Name, map.Name.Length > 4 ? 22 : 27, Theme.Ink, TextAnchor.MiddleCenter, false, false);
+            // Q 萌糖果胶囊（Theme）：天蓝软糖名牌，白字深蓝描边
+            var r = Theme.Surface(new Rect(Gfx.SafeArea.x + 16, cy - 28, 180, 56), Theme.Plate);
+            Theme.Outlined(new Rect(r.x, r.y - 1, r.width, r.height), map.Name, map.Name.Length > 4 ? 22 : 27, Theme.Ink, Theme.EdgeOf(Theme.Plate));
         }
     }
 }

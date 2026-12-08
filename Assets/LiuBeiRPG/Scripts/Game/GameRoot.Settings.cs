@@ -29,7 +29,7 @@ namespace LiuBeiRPG.Game
         {
             var bag = BagRect();
             var button = Theme.Surface(new Rect(bag.xMax - 44, bag.yMax + 10, 44, 44), Theme.Plate);
-            Theme.Icon("gear", new Rect(button.center.x - 12.5f, button.center.y - 12.5f, 25, 25), Theme.Ink, Theme.Plate);
+            Theme.Icon("gear", new Rect(button.center.x - 12.5f, button.center.y - 13.5f, 25, 25), Theme.Ink, Theme.Plate, Theme.EdgeOf(Theme.Plate));
             if (UiBusy || !Gfx.Clicked(new Rect(button.x - 6, button.y - 6, button.width + 12, button.height + 12))) return;
             settingsOpen = true;
             confirmExit = false;
@@ -110,7 +110,7 @@ namespace LiuBeiRPG.Game
         static bool CloseButton(Rect r, float k, bool live = true)
         {
             var b = Theme.Surface(r, Theme.Plate, k);
-            Theme.Icon("close", new Rect(b.center.x - 11 * k, b.center.y - 11 * k, 22 * k, 22 * k), Theme.Ink, Theme.Plate);
+            Theme.Icon("close", new Rect(b.center.x - 11 * k, b.center.y - 12 * k, 22 * k, 22 * k), Theme.Ink, Theme.Plate, Theme.EdgeOf(Theme.Plate));
             return live && Gfx.Clicked(new Rect(r.x - 6, r.y - 6, r.width + 12, r.height + 12));   // 只画不响应时别抢点击
         }
     }

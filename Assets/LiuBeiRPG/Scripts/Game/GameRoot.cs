@@ -360,7 +360,7 @@ namespace LiuBeiRPG.Game
 
         static readonly Color Accent = new Color(0.96f, 0.76f, 0.32f);   // 选中框、金色字的强调色（按钮底色见 Theme）
 
-        /// <summary>菜单里的页签 / 选项块：选中 = 朱红剪纸按钮 + 浅色字，没选中 = 淡色块 + 白字。k 是剪纸边的粗细比例。</summary>
+        /// <summary>菜单里的页签 / 选项块：选中 = 橙黄软糖按钮 + 描边白字，没选中 = 淡色块 + 白字。k 是厚边的粗细比例。</summary>
         static void MenuChip(Rect r, string label, int size, bool sel, float idleAlpha = 0.08f, float k = 0.6f)
         {
             if (sel) { Theme.Button(r, label, size, Theme.Accent, Theme.AccentInk, k); return; }
@@ -612,7 +612,7 @@ namespace LiuBeiRPG.Game
                 if (!Gfx.Portrait && i > 0) { r.x = Gfx.VW * 0.5f + (i == 1 ? -bw - 12 : 12); r.y = oy + 335 + 78 + slide - lift; }   // 横屏高度不够竖排三个：读档、关于我们并排放第二行
                 var old = GUI.color;
                 GUI.color = new Color(1, 1, 1, a);
-                Theme.Button(r, items[i], 25, i == 0 ? Theme.Accent : Theme.Plate, i == 0 ? Theme.AccentInk : Theme.Ink, 1f, false, !enabled, true);
+                Theme.Button(r, items[i], 25, i == 0 ? Theme.Accent : Theme.Plate, i == 0 ? Theme.AccentInk : Theme.Ink, 1f, false, !enabled, i == 0);
                 GUI.color = old;
                 var o = new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8);
                 if (a >= 1 && enabled && choice == null && Gfx.Clicked(o)) { titleSel = i; TitlePick(i); }   // 选档框开着时别点穿

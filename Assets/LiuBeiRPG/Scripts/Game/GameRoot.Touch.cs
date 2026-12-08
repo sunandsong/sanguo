@@ -131,23 +131,22 @@ namespace LiuBeiRPG.Game
             var old = GUI.color;
             GUI.color = new Color(1, 1, 1, Mathf.Lerp(1f, 0.65f, Mathf.Clamp01(Time.unscaledTime - lastTouch - 3f)));   // 3 秒没碰就淡一点
 
-            // 摇杆（皮影剪纸）：半透明绛紫圆盘 + 内圈虚线，摇杆头是朱红小圆钮
+            // 摇杆（Q 萌糖果胶囊）：半透明蓝色软糖圆盘 + 内圈细白环，摇杆头是天蓝软糖圆钮
             bool on = joyFinger >= 0;
             var c = on ? joyBase : JoyHome;
             Theme.Circle(c, JoyR, Theme.Stick);
-            Theme.DashedCircle(c, JoyR - 15, Theme.Fade(Theme.Ink, 0.48f));
-            var knob = Theme.Circle(on ? joyKnob : c, KnobR, Theme.Accent);
-            RingAt(knob, 9, 2, Theme.Fade(Theme.AccentInk, 0.65f), Theme.Accent);
+            RingAt(c, JoyR - 19, 2, new Color(1, 1, 1, 0.6f), Color.clear);
+            Theme.Circle(on ? joyKnob : c, KnobR, Theme.Plate);
 
-            // 情境按钮：身边有人 = 朱红「对话」（刚变过来时金色光环扩散一次），否则绛红「菜单」
+            // 情境按钮：身边有人 = 橙黄「对话」（刚变过来时金色光环扩散一次），否则天蓝「菜单」
             bool pressed = pressBtn >= 0;
             var fill = btnTalk ? Theme.Accent : Theme.Plate;
             var ink = btnTalk ? Theme.AccentInk : Theme.Ink;
             float pulse = Mathf.Clamp01((Time.unscaledTime - talkSince) / 0.75f);
             if (btnTalk && pulse < 1f) RingAt(BtnPos, BtnR * Mathf.Lerp(0.93f, 1.65f, pulse), 4, Theme.Fade(Theme.Flare, 1 - pulse), Color.clear);
             var bc = Theme.Circle(BtnPos, BtnR, fill, 1f, pressed);
-            Theme.Icon(btnTalk ? "chat" : "menu", new Rect(bc.x - 15, bc.y - 26, 30, 30), ink, fill);
-            Gfx.Text(new Rect(bc.x - BtnR, bc.y + 6, BtnR * 2, 24), btnTalk ? "对话" : "菜单", 20, ink, TextAnchor.MiddleCenter, false, false);
+            Theme.Icon(btnTalk ? "chat" : "menu", new Rect(bc.x - 16, bc.y - 30, 32, 32), ink, Theme.CandyOf(fill).Face, Theme.EdgeOf(fill));
+            Theme.Outlined(new Rect(bc.x - BtnR, bc.y + 4, BtnR * 2, 24), btnTalk ? "对话" : "菜单", 20, ink, Theme.EdgeOf(fill));
             GUI.color = old;
         }
 

@@ -115,8 +115,10 @@ namespace LiuBeiRPG.Game
         /// <summary>现代风格面板：半透明深色圆角底 + 极淡的亮边（对话框、选项框用）。</summary>
         public static void Modern(Rect r, float alpha = 0.92f)
         {
-            // 皮影剪纸（Theme）：深绛紫底 + 墨色粗边 + 硬投影 + 内圈金线（对话框、选项框、菜单、商店共用）
-            Theme.Surface(r, new Color(0.23f, 0.08f, 0.17f, alpha), 0.75f);
+            // Q 萌糖果胶囊（Theme）：深蓝软糖卡片 + 白边 + 厚边（对话框、选项框、菜单、商店、战斗共用）
+            var c = Theme.Panel;
+            c.a = alpha;
+            Theme.Surface(r, c, 0.75f);
         }
 
         /// <summary>方形卡片（战斗里的敌将）：Art/ui_card 九宫格，同样换墨色字。</summary>

@@ -38,8 +38,8 @@ namespace LiuBeiRPG.Game
 
         void DrawAbout()
         {
-            // 皮影剪纸（Theme）：斜条纹戏幕铺底，中间一张纸卡（内圈虚线），朱红「复制邮箱」按钮
-            Theme.Stripes(new Rect(0, 0, Gfx.VW, Gfx.VH));
+            // Q 萌糖果胶囊（Theme）：天空渐变铺底，中间一张奶白卡片，卡片上方两颗金星，橙黄「复制邮箱」按钮
+            Theme.Backdrop(new Rect(0, 0, Gfx.VW, Gfx.VH));
             var safe = Gfx.SafeArea;
             Rect cap;
             float top = Gfx.TryCapsule(out cap) ? cap.yMax + 30 : Mathf.Max(safe.y, 8) + 74;   // 让开后退钮那一行
@@ -49,9 +49,12 @@ namespace LiuBeiRPG.Game
             float w = Mathf.Min(safe.width - 64, 476);
             var card = new Rect(safe.center.x - w * 0.5f, top, w, Mathf.Min(bottom - top, DesignH));
             Theme.Surface(card, Theme.Paper, k);
-            Theme.DashedRect(Theme.Inset(card, 16 * k), new Color32(168, 49, 83, 120));
+            Theme.Diamond(new Vector2(card.x + 30 * k, card.y - 14 * k), 26 * k);
+            Theme.Diamond(new Vector2(card.xMax - 26 * k, card.y - 20 * k), 38 * k);
 
-            Gfx.Text(new Rect(card.x, card.y + 34 * k, card.width, 46 * k), "关于我们", Mathf.RoundToInt(37 * k), Theme.PaperInk, TextAnchor.MiddleCenter, false, false);
+            var title = new Rect(card.x, card.y + 34 * k, card.width, 46 * k);
+            Gfx.Text(new Rect(title.x, title.y + 3 * k, title.width, title.height), "关于我们", Mathf.RoundToInt(37 * k), new Color32(217, 230, 250, 255), TextAnchor.MiddleCenter, false, false);
+            Gfx.Text(title, "关于我们", Mathf.RoundToInt(37 * k), Theme.PaperInk, TextAnchor.MiddleCenter, false, false);
             var copy = new Rect(card.center.x - 121 * k, card.yMax - 30 * k - 55 * k, 242 * k, 55 * k);
             var story = new Rect(card.x + 26 * k, card.y + 90 * k, card.width - 52 * k, copy.y - card.y - 100 * k);
             Gfx.Text(story, AboutText, Mathf.RoundToInt(19 * k), Theme.PaperInk, TextAnchor.MiddleCenter, true, false);
@@ -70,7 +73,7 @@ namespace LiuBeiRPG.Game
             Rect cap;
             if (Gfx.TryCapsule(out cap)) by = cap.center.y - 22;
             var back = Theme.Surface(new Rect(Gfx.SafeArea.x + 16, by, 44, 44), Theme.Plate);
-            Theme.Icon("back", new Rect(back.center.x - 12, back.center.y - 12, 24, 24), Theme.Ink, Theme.Plate);
+            Theme.Icon("back", new Rect(back.center.x - 12, back.center.y - 13, 24, 24), Theme.Ink, Theme.Plate, Theme.EdgeOf(Theme.Plate));
             return Gfx.Clicked(new Rect(back.x - 10, back.y - 10, back.width + 20, back.height + 20));
         }
 

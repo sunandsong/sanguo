@@ -4,43 +4,85 @@ using UnityEngine;
 namespace LiuBeiRPG.Game
 {
     /// <summary>
-    /// 界面风格「皮影剪纸」（设计稿：方案 06）：朱红 / 绛紫的透光皮影色块，4 像素墨色粗边 + 5 像素硬投影，
-    /// 左上右下小圆角、右上左下大圆角，内圈一道金线，左侧金色菱形花孔。首页、关于我们、地图上的按钮、设置页、菜单共用这里。
+    /// 界面风格「Q 萌糖果胶囊」（设计稿：方案 16）：亮色软糖按钮 = 3 像素白描边 + 底下深一号的厚边（6 + 2 像素，立体感）
+    /// + 顶部椭圆果冻高光，按下整体下沉、厚边变薄；面板是奶白 / 深蓝大圆角卡片，白边 + 厚边。
+    /// 字是白色粗体 + 深色描边 + 字底投影。首页、关于我们、地图按钮、设置页、菜单、战斗共用这里。
     /// 尺寸参数都是虚拟像素，k 是整体缩放（横屏放不下时缩小）。
     /// </summary>
     public static class Theme
     {
         // ---------------- 颜色 ----------------
-        public static readonly Color Edge = new Color32(37, 19, 30, 255);          // 墨色粗边、硬投影
-        public static readonly Color GoldLine = new Color32(255, 192, 107, 145);   // 内圈金线
-        public static readonly Color Ink = new Color32(255, 240, 196, 255);        // 红底上的字
-        public static readonly Color Plate = new Color32(183, 52, 66, 255);        // 普通按钮：绛红
-        public static readonly Color Accent = new Color32(218, 82, 54, 255);       // 主按钮：朱红
-        public static readonly Color AccentInk = new Color32(255, 246, 200, 255);
-        public static readonly Color Paper = new Color32(255, 211, 148, 255);      // 纸面：面板、卡片
-        public static readonly Color PaperInk = new Color32(64, 23, 41, 255);
-        public static readonly Color Danger = new Color32(88, 25, 50, 255);        // 退出：深酒红
-        public static readonly Color DangerInk = new Color32(255, 241, 189, 255);
-        public static readonly Color Stick = new Color32(146, 42, 73, 203);        // 摇杆底座（半透明）
-        public static readonly Color Flare = new Color32(255, 224, 143, 255);      // 「对话」提示光环
-        public static readonly Color Divider = new Color32(127, 43, 77, 102);         // 纸面上的分隔线
-        public static readonly Color SwitchOff = new Color32(88, 49, 68, 255);
-        public static readonly Color SwitchOn = new Color32(156, 33, 57, 255);
-        public static readonly Color Knob = new Color32(255, 228, 162, 255);
-        public static readonly Color StripeA = new Color32(161, 43, 68, 255);      // 戏幕斜条纹
-        public static readonly Color StripeB = new Color32(129, 36, 62, 255);
-        public static readonly Color Shade = new Color32(12, 14, 22, 171);         // 弹窗底下压暗
+        public static readonly Color Ink = Color.white;                             // 按钮上的字
+        public static readonly Color Plate = new Color32(93, 201, 255, 255);       // 普通 / 导航按钮：天蓝
+        public static readonly Color Accent = new Color32(255, 174, 66, 255);      // 主按钮：橙黄
+        public static readonly Color AccentInk = Color.white;
+        public static readonly Color Paper = new Color32(255, 247, 232, 255);      // 奶白卡片：设置、关于我们
+        public static readonly Color PaperInk = new Color32(40, 56, 90, 255);      // 卡片上的深蓝字
+        public static readonly Color Danger = new Color32(255, 114, 140, 255);     // 退出 / 放生：红粉
+        public static readonly Color DangerInk = Color.white;
+        public static readonly Color Panel = new Color32(44, 62, 104, 255);        // 对话框、菜单面板：深蓝（字是白的）
+        public static readonly Color Stick = new Color32(68, 113, 169, 200);       // 摇杆底座（半透明）
+        public static readonly Color Flare = new Color32(255, 218, 97, 255);       // 「对话」提示光环
+        public static readonly Color Divider = new Color32(191, 211, 239, 255);    // 卡片上的分隔线
+        public static readonly Color SwitchOff = new Color32(130, 146, 173, 255);
+        public static readonly Color SwitchOn = new Color32(41, 158, 230, 255);
+        public static readonly Color Knob = Color.white;
+        public static readonly Color SkyTop = new Color32(141, 227, 251, 255);     // 关于我们的天空底
+        public static readonly Color SkyBottom = new Color32(82, 92, 178, 255);
+        public static readonly Color Star = new Color32(255, 196, 72, 255);        // 金色星星点缀
+        public static readonly Color Shade = new Color32(23, 32, 60, 192);         // 弹窗底下压暗
+
+        static readonly Color Border = new Color32(255, 253, 245, 255);            // 白描边
+        static readonly Color DropShadow = new Color32(20, 33, 59, 85);            // 厚边下面的软投影
 
         static bool Repaint { get { return Event.current.type == EventType.Repaint; } }
 
+        // ---------------- 配色推导 ----------------
+
+        /// <summary>按钮的一组颜色：顶部亮色、面色、底部暗带、厚边（侧面）、最外深边（也是字的描边色）。</summary>
+        public struct Candy { public Color Top, Face, Low, Side, Edge; }
+
+        /// <summary>设计稿里给了值的几种颜色直接用，其它颜色按明度推导。</summary>
+        public static Candy CandyOf(Color fill)
+        {
+            fill.a = 1;
+            if (Same(fill, Accent)) return C(fill, 0xffe18a, 0xed8c25, 0xba591e, 0x814522);
+            if (Same(fill, Plate)) return C(fill, 0xbbf3ff, 0x35a4f2, 0x2573bd, 0x254d82);
+            if (Same(fill, Danger)) return C(fill, 0xffc5d1, 0xfc537c, 0xbf3861, 0x822445);
+            if (Same(fill, Paper)) return C(fill, 0xffffff, 0xfff3dd, 0xddc9a8, 0x9d816c);
+            float h, s, v;
+            Color.RGBToHSV(fill, out h, out s, out v);
+            return new Candy
+            {
+                Top = Color.Lerp(fill, Color.white, 0.4f),
+                Face = fill,
+                Low = Color.HSVToRGB(h, Mathf.Min(1, s * 1.08f), v * 0.9f),
+                Side = Color.HSVToRGB(h, Mathf.Min(1, s * 1.12f), v * 0.68f),
+                Edge = Color.HSVToRGB(h, Mathf.Min(1, s * 1.15f), v * 0.45f),
+            };
+        }
+
+        /// <summary>按钮字的描边色（= 厚边最外层的深色）。</summary>
+        public static Color EdgeOf(Color fill) { return CandyOf(fill).Edge; }
+
+        static readonly Candy Disabled = C(new Color32(189, 198, 209, 255), 0xe3e8ee, 0xa8b4c4, 0x778599, 0x525f73);
+
+        static Candy C(Color face, int top, int low, int side, int edge)
+        {
+            return new Candy { Top = Hex(top), Face = face, Low = Hex(low), Side = Hex(side), Edge = Hex(edge) };
+        }
+
+        static Color Hex(int rgb) { return new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255); }
+        static bool Same(Color a, Color b) { return Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 0.02f; }
+
         // ---------------- 形状 ----------------
 
-        /// <summary>剪纸形：左上、右下小圆角，右上、左下大圆角。按大圆角半径缓存一张白色遮罩九宫格，用 GUI.color 着色。</summary>
-        public static void Shape(Rect r, Color c)
+        /// <summary>圆角矩形：半径 = min(短边一半, rad)，按半径缓存白色九宫格，用 GUI.color × c 着色。</summary>
+        public static void Shape(Rect r, Color c, float rad)
         {
             if (!Repaint || r.width <= 0 || r.height <= 0) return;
-            int big = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(22f, Mathf.Min(r.width, r.height) * 0.4f)), 2, 22);
-            var st = ShapeStyle(big);
+            int n = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(rad, Mathf.Min(r.width, r.height) * 0.5f)), 1, 64);
+            var st = ShapeStyle(n);
             var old = GUI.color;
             GUI.color = old * c;
             st.Draw(r, false, false, false, false);
@@ -49,163 +91,196 @@ namespace LiuBeiRPG.Game
 
         static readonly Dictionary<int, GUIStyle> shapeStyles = new Dictionary<int, GUIStyle>();
 
-        static GUIStyle ShapeStyle(int big)
+        static GUIStyle ShapeStyle(int rad)
         {
             GUIStyle st;
-            if (shapeStyles.TryGetValue(big, out st)) return st;
-            int small = Mathf.Max(1, Mathf.RoundToInt(big * 5f / 22f));
-            int b = big + 2, n = b * 2 + 4;
+            if (shapeStyles.TryGetValue(rad, out st)) return st;
+            int n = rad * 2 + 2;
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
             var px = new Color32[n * n];
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
                 {
-                    // 贴图 y 朝上：上半是屏幕上的上边。左上 / 右下用小圆角，右上 / 左下用大圆角
-                    bool left = x < n / 2, top = y >= n / 2;
-                    float rad = left == top ? small : big;
-                    float cx = left ? rad : n - rad, cy = top ? n - rad : rad;
-                    float dx = left ? Mathf.Max(0, cx - (x + 0.5f)) : Mathf.Max(0, (x + 0.5f) - cx);
-                    float dy = top ? Mathf.Max(0, (y + 0.5f) - cy) : Mathf.Max(0, cy - (y + 0.5f));
+                    float dx = Mathf.Max(0, Mathf.Max(rad - x - 0.5f, x + 0.5f - (n - rad)));
+                    float dy = Mathf.Max(0, Mathf.Max(rad - y - 0.5f, y + 0.5f - (n - rad)));
                     float a = Mathf.Clamp01(rad - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f);
                     px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255));
                 }
             tex.SetPixels32(px);
             tex.Apply(false, true);
-            st = new GUIStyle { border = new RectOffset(b, b, b, b) };
+            st = new GUIStyle { border = new RectOffset(rad, rad, rad, rad) };
             st.normal.background = tex;
-            return shapeStyles[big] = st;
+            return shapeStyles[rad] = st;
         }
 
         /// <summary>
-        /// 一块剪纸面：5 像素硬投影（按下时没有、整体下沉 4 像素）+ 4 像素墨边 + 填充 + 内圈 2 像素金线，可选左侧菱形花孔。
-        /// 返回实际画出来的框（按下时下沉过），里面的字、图标照它摆。
+        /// 一块软糖面。矮的（按钮、名牌，高 ≤ 90k）是胶囊：白边 3、厚边 6 + 2、底部暗带、顶部椭圆高光；
+        /// 高的（卡片、面板）是大圆角卡片：白边 4、厚边 8 + 3，没有高光。
+        /// 按下：下沉、厚边只剩 1 + 1。fill 的 alpha 让整块一起半透明。
+        /// 返回实际画出来的框（按下时下沉过），里面的字、图标照它摆。diamond = 右上角贴一颗金色小星星。
         /// </summary>
         public static Rect Surface(Rect r, Color fill, float k = 1f, bool pressed = false, bool disabled = false, bool diamond = false)
         {
-            if (pressed) r.y += 4 * k;
-            if (disabled) fill = Color.Lerp(Gray(fill), new Color(0.35f, 0.33f, 0.36f), 0.3f);
-            float a = disabled ? 0.62f : 1f;
+            bool card = r.height > 90 * k;
+            float side = (card ? 8 : 6) * k, edge = (card ? 11 : 8) * k;
+            if (pressed) { r.y += side - k; side = k; edge = 2 * k; }
+            var pal = disabled ? Disabled : CandyOf(fill);
+            float rad = card ? 30 * k : r.height * 0.5f;
             var old = GUI.color;
-            GUI.color = new Color(old.r, old.g, old.b, old.a * a);
-            if (!pressed) Shape(new Rect(r.x, r.y + 5 * k, r.width, r.height), Edge);
-            Shape(r, Edge);
-            var inner = Inset(r, 4 * k);
-            Shape(inner, GoldLine);
-            Shape(Inset(inner, 2 * k), fill);
-            if (diamond) Diamond(new Vector2(r.x + 15.5f * k, r.center.y), 13 * k);
+            GUI.color = new Color(old.r, old.g, old.b, old.a * fill.a);
+
+            if (!pressed) Shape(new Rect(r.x, r.y + edge + 3 * k, r.width, r.height), DropShadow, rad);
+            Shape(new Rect(r.x, r.y + edge, r.width, r.height), pal.Edge, rad);
+            Shape(new Rect(r.x, r.y + side, r.width, r.height), pal.Side, rad);
+            Shape(r, Border, rad);
+            float bw = (card ? 4 : 3) * k;
+            var inner = Inset(r, bw);
+            float ir = Mathf.Max(1, rad - bw);
+            if (card)
+            {
+                Shape(inner, pal.Face, ir);
+            }
+            else
+            {
+                // 底部暗带（inset 0 -3px 0）→ 面色 → 上半渐亮 → 椭圆果冻高光
+                Shape(inner, pal.Low, ir);
+                Shape(new Rect(inner.x, inner.y, inner.width, inner.height - 3 * k), pal.Face, ir);
+                Shape(new Rect(inner.x, inner.y, inner.width, inner.height * 0.5f), Fade(pal.Top, 0.55f), ir);
+                var hl = new Rect(r.x + r.width * 0.13f, r.y + 4 * k, r.width * 0.74f, r.height * 0.37f);
+                Shape(hl, new Color(1, 1, 1, 0.38f), hl.height * 0.5f);
+                Shape(new Rect(hl.x + hl.width * 0.06f, hl.y, hl.width * 0.88f, hl.height * 0.55f), new Color(1, 1, 1, 0.22f), hl.height * 0.3f);
+            }
+            if (diamond && !disabled) Diamond(new Vector2(r.xMax - 16 * k, r.y + 3 * k), 17 * k);
             GUI.color = old;
             return r;
         }
 
-        /// <summary>圆形剪纸面（摇杆、情境按钮）：同样的墨边、硬投影、金线。</summary>
+        /// <summary>圆形软糖（摇杆、情境按钮）：同样的厚边、白边、高光。返回圆心（按下时下沉过）。</summary>
         public static Vector2 Circle(Vector2 c, float radius, Color fill, float k = 1f, bool pressed = false)
         {
-            if (pressed) c.y += 4 * k;
-            if (!pressed) Dot(Round(c + new Vector2(0, 5 * k), radius), Fade(Edge, fill.a));
-            Dot(Round(c, radius), Fade(Edge, fill.a));
-            Dot(Round(c, radius - 4 * k), Fade(GoldLine, fill.a));
-            Dot(Round(c, radius - 6 * k), fill);
+            float side = 6 * k, edge = 8 * k;
+            if (pressed) { c.y += side - k; side = k; edge = 2 * k; }
+            var pal = CandyOf(fill);
+            var old = GUI.color;
+            GUI.color = new Color(old.r, old.g, old.b, old.a * fill.a);
+            if (!pressed) Dot(Round(c + new Vector2(0, edge + 3 * k), radius), DropShadow);
+            Dot(Round(c + new Vector2(0, edge), radius), pal.Edge);
+            Dot(Round(c + new Vector2(0, side), radius), pal.Side);
+            Dot(Round(c, radius), Border);
+            float ir = radius - 3 * k;
+            Dot(Round(c, ir), pal.Low);
+            Dot(Round(c + new Vector2(0, -1.5f * k), ir - 1.5f * k), pal.Face);
+            Dot(new Rect(c.x - ir * 0.62f, c.y - ir * 0.86f, ir * 1.24f, ir * 0.62f), new Color(1, 1, 1, 0.36f));
+            GUI.color = old;
             return c;
         }
 
-        /// <summary>金色菱形花孔：墨边、红圈、金心，转 45 度。</summary>
+        /// <summary>金色小星星（四角星）：两个压扁的菱形交叉，中间亮心。</summary>
         public static void Diamond(Vector2 c, float size)
         {
             if (!Repaint) return;
+            Spike(c, size, size * 0.34f, 0, Star);
+            Spike(c, size, size * 0.34f, 90, Star);
+            Spike(c, size * 0.5f, size * 0.18f, 45, Star);
+            Dot(Round(c, size * 0.13f), new Color(1, 0.98f, 0.8f, 1));
+        }
+
+        // 长 len、宽 w 的菱形，转 deg 度：正方形转 45° 成菱形，再沿一轴压扁
+        static void Spike(Vector2 c, float len, float w, float deg, Color col)
+        {
             var old = GUI.matrix;
             var p = (Vector3)c;
-            GUI.matrix = old * Matrix4x4.TRS(p, Quaternion.Euler(0, 0, 45), Vector3.one) * Matrix4x4.TRS(-p, Quaternion.identity, Vector3.one);
-            float h = size * 0.5f;
-            Box(new Rect(c.x - h, c.y - h, size, size), new Color32(46, 20, 38, 255));
-            Box(new Rect(c.x - h + 2, c.y - h + 2, size - 4, size - 4), new Color32(187, 66, 62, 255));
-            Box(new Rect(c.x - h + 4, c.y - h + 4, size - 8, size - 8), new Color32(255, 210, 121, 255));
+            GUI.matrix = old * Matrix4x4.TRS(p, Quaternion.Euler(0, 0, deg), new Vector3(1, w / len, 1)) * Matrix4x4.TRS(Vector3.zero, Quaternion.Euler(0, 0, 45), Vector3.one) * Matrix4x4.TRS(-p, Quaternion.identity, Vector3.one);
+            float h = len * 0.3536f;   // 对角线 = len
+            Box(new Rect(c.x - h, c.y - h, h * 2, h * 2), col);
             GUI.matrix = old;
         }
 
-        /// <summary>虚线框（关于我们的内圈）。</summary>
-        public static void DashedRect(Rect r, Color c, float w = 2f, float dash = 7f, float gap = 5f)
+        /// <summary>天空渐变底 + 左上角一团亮光（关于我们的背景）。</summary>
+        public static void Backdrop(Rect r)
         {
             if (!Repaint) return;
-            for (float x = r.x; x < r.xMax; x += dash + gap)
+            if (skyTex == null)
             {
-                float len = Mathf.Min(dash, r.xMax - x);
-                Box(new Rect(x, r.y, len, w), c);
-                Box(new Rect(x, r.yMax - w, len, w), c);
-            }
-            for (float y = r.y; y < r.yMax; y += dash + gap)
-            {
-                float len = Mathf.Min(dash, r.yMax - y);
-                Box(new Rect(r.x, y, w, len), c);
-                Box(new Rect(r.xMax - w, y, w, len), c);
-            }
-        }
-
-        /// <summary>虚线圆（摇杆底座内圈）：一圈小短划。</summary>
-        public static void DashedCircle(Vector2 c, float radius, Color col, float w = 2f)
-        {
-            if (!Repaint) return;
-            int n = Mathf.Max(8, Mathf.RoundToInt(radius * 2 * Mathf.PI / 10f));
-            for (int i = 0; i < n; i++)
-            {
-                float a0 = i * Mathf.PI * 2 / n, a1 = a0 + Mathf.PI * 2 / n * 0.55f;
-                Line(c + new Vector2(Mathf.Cos(a0), Mathf.Sin(a0)) * radius, c + new Vector2(Mathf.Cos(a1), Mathf.Sin(a1)) * radius, w, col);
-            }
-        }
-
-        /// <summary>戏幕斜条纹铺满 r（关于我们的背景）。</summary>
-        public static void Stripes(Rect r)
-        {
-            if (!Repaint) return;
-            if (stripeTex == null)
-            {
-                const int n = 48;   // 45° 条纹，每道宽 17 → 沿 x+y 方向周期 24，48 正好无缝平铺
-                stripeTex = new Texture2D(n, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Repeat };
-                var px = new Color32[n * n];
+                const int n = 64;
+                skyTex = new Texture2D(1, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+                var px = new Color32[n];
+                var mid = new Color32(107, 134, 218, 255);
                 for (int y = 0; y < n; y++)
-                    for (int x = 0; x < n; x++)
-                        px[y * n + x] = (x + y) % 48 < 24 ? (Color32)StripeA : (Color32)StripeB;
-                stripeTex.SetPixels32(px);
-                stripeTex.Apply(false, true);
+                {
+                    float t = 1 - y / (n - 1f);   // 贴图 y 朝上：t = 0 是屏幕顶
+                    px[y] = t < 0.58f ? Color.Lerp(SkyTop, mid, t / 0.58f) : Color.Lerp(mid, SkyBottom, (t - 0.58f) / 0.42f);
+                }
+                skyTex.SetPixels32(px);
+                skyTex.Apply(false, true);
             }
-            GUI.DrawTextureWithTexCoords(r, stripeTex, new Rect(0, 0, r.width / 48f, r.height / 48f));
+            GUI.DrawTexture(r, skyTex, ScaleMode.StretchToFill);
+            var glow = new Vector2(r.x + r.width * 0.17f, r.y + r.height * 0.12f);
+            for (int i = 0; i < 4; i++) Dot(Round(glow, r.width * (0.18f + i * 0.09f)), new Color(0.75f, 0.95f, 1f, 0.1f));
         }
 
-        static Texture2D stripeTex;
+        static Texture2D skyTex;
 
-        // ---------------- 开关、按钮 ----------------
+        // ---------------- 开关、按钮、字 ----------------
 
-        /// <summary>方拨片开关（66×44 的点击区，里面一条 30 高的槽 + 20 方钮）。</summary>
+        /// <summary>胶囊开关（66×44 的点击区，里面一条 52×28 的槽 + 20 圆钮，开 = 天蓝）。</summary>
         public static void Switch(Rect r, bool on, float k = 1f)
         {
-            var track = new Rect(r.x, r.center.y - 15 * k, r.width, 30 * k);
-            Box(track, Edge);
-            Box(Inset(track, 2 * k), on ? SwitchOn : SwitchOff);
+            var track = new Rect(r.center.x - 26 * k, r.center.y - 14 * k, 52 * k, 28 * k);
+            Shape(track, Border, track.height * 0.5f);
+            var inner = Inset(track, 2 * k);
+            Shape(inner, on ? SwitchOn : SwitchOff, inner.height * 0.5f);
+            Shape(new Rect(inner.x + 4 * k, inner.y, inner.width - 8 * k, 3 * k), new Color(0.16f, 0.24f, 0.38f, 0.25f), 1.5f * k);
             float d = 20 * k;
-            var knob = new Rect(on ? track.xMax - 5 * k - d : track.x + 5 * k, track.center.y - d * 0.5f, d, d);
-            Box(knob, Knob);
+            var knob = new Vector2(on ? inner.xMax - 2 * k - d * 0.5f : inner.x + 2 * k + d * 0.5f, inner.center.y);
+            Dot(Round(knob + new Vector2(0, 2 * k), d * 0.5f), new Color32(59, 82, 117, 255));
+            Dot(Round(knob, d * 0.5f), Knob);
         }
 
-        /// <summary>带字的剪纸按钮。返回实际框。</summary>
+        /// <summary>带字的软糖按钮：白字 + 深色描边 + 字底投影。返回实际框。</summary>
         public static Rect Button(Rect r, string label, int size, Color fill, Color ink, float k = 1f, bool pressed = false, bool disabled = false, bool diamond = false)
         {
             var s = Surface(r, fill, k, pressed, disabled, diamond);
-            var tr = diamond ? new Rect(s.x + 12 * k, s.y, s.width - 12 * k, s.height) : s;
-            Gfx.Text(tr, label, size, disabled ? Fade(ink, 0.7f) : ink, TextAnchor.MiddleCenter, false, false);
+            var edge = disabled ? Disabled.Edge : EdgeOf(fill);
+            Outlined(new Rect(s.x, s.y - 1, s.width, s.height), label, size, ink, edge, TextAnchor.MiddleCenter);
             return s;
         }
 
-        // ---------------- 线条图标（24 格的设计稿坐标）----------------
+        /// <summary>描边字：四角各偏一下画深色 + 底下投影，再画正字。描边粗细随字号。</summary>
+        public static void Outlined(Rect r, string text, int size, Color ink, Color edge, TextAnchor anchor = TextAnchor.MiddleCenter)
+        {
+            if (!Repaint || string.IsNullOrEmpty(text)) return;
+            float o = Mathf.Clamp(size * 0.07f, 1f, 2.2f);
+            edge.a *= ink.a;
+            Gfx.Text(new Rect(r.x, r.y + o * 1.6f, r.width, r.height), text, size, edge, anchor, false, false);
+            Gfx.Text(new Rect(r.x - o, r.y - o, r.width, r.height), text, size, edge, anchor, false, false);
+            Gfx.Text(new Rect(r.x + o, r.y - o, r.width, r.height), text, size, edge, anchor, false, false);
+            Gfx.Text(new Rect(r.x - o, r.y + o, r.width, r.height), text, size, edge, anchor, false, false);
+            Gfx.Text(new Rect(r.x + o, r.y + o, r.width, r.height), text, size, edge, anchor, false, false);
+            Gfx.Text(r, text, size, ink, anchor, false, false);
+        }
 
-        /// <summary>画一个图标：back / close / gear / chat / menu / music / sound / vibrate。bg 是底色（画空心圆用）。</summary>
-        public static void Icon(string name, Rect r, Color col, Color bg)
+        // ---------------- 圆润线条图标（24 格的设计稿坐标，线宽 2.7）----------------
+
+        /// <summary>
+        /// 画一个图标：back / close / gear / chat / menu / music / sound / vibrate。
+        /// bg 是底色（挖空心用）；shadow 不透明时先往下 2 格画一遍当投影（软糖按钮上的白图标用）。
+        /// </summary>
+        public static void Icon(string name, Rect r, Color col, Color bg, Color shadow = default(Color))
         {
             if (!Repaint) return;
-            float s = r.width / 24f, w = Mathf.Max(1.5f, 2.2f * s);
+            if (shadow.a > 0) IconOnce(name, new Rect(r.x, r.y + r.height / 12f, r.width, r.height), shadow, bg);
+            IconOnce(name, r, col, bg);
+        }
+
+        static void IconOnce(string name, Rect r, Color col, Color bg)
+        {
+            float s = r.width / 24f, w = Mathf.Max(1.6f, 2.7f * s);
             System.Func<float, float, Vector2> P = (x, y) => new Vector2(r.x + x * s, r.y + y * s);
             switch (name)
             {
                 case "back":
-                    Line(P(15, 5), P(8, 12), w, col); Line(P(8, 12), P(15, 19), w, col); Line(P(8, 12), P(20, 12), w, col);
+                    Line(P(11, 5), P(4, 12), w, col); Line(P(4, 12), P(11, 19), w, col); Line(P(5, 12), P(20, 12), w, col);
                     break;
                 case "close":
                     Line(P(6, 6), P(18, 18), w, col); Line(P(18, 6), P(6, 18), w, col);
@@ -218,27 +293,26 @@ namespace LiuBeiRPG.Game
                     {
                         float a = i * Mathf.PI / 4;
                         var d = new Vector2(Mathf.Sin(a), -Mathf.Cos(a));
-                        Line(P(12, 12) + d * 10 * s, P(12, 12) + d * 7 * s, 3.6f * s, col);
+                        Line(P(12, 12) + d * 9.5f * s, P(12, 12) + d * 7 * s, 3.4f * s, col);
                     }
-                    Dot(Round(P(12, 12), 9 * s), col);
-                    Dot(Round(P(12, 12), 5 * s), bg);
-                    Dot(Round(P(12, 12), 2.2f * s), col);
+                    RingIcon(P(12, 12), 6.2f * s, w, col, bg);
                     break;
                 case "chat":
-                    Poly(new[] { P(3, 5), P(21, 5), P(21, 17), P(10, 17), P(5, 21), P(5, 17), P(3, 17) }, w, col);
-                    for (int i = 0; i < 3; i++) Dot(Round(P(7 + i * 5, 11), 1.4f * s), col);
+                    RoundBox(new Rect(r.x + 2.5f * s, r.y + 4 * s, 19 * s, 14 * s), 5 * s, w, col, bg);
+                    Line(P(6.5f, 18), P(5.5f, 21), w, col); Line(P(5.5f, 21), P(10, 18), w, col);
+                    for (int i = 0; i < 3; i++) Dot(Round(P(7 + i * 5, 11), 1.5f * s), col);
                     break;
                 case "music":
-                    Line(P(9, 17), P(9, 5), w, col); Line(P(9, 5), P(20, 3), w, col); Line(P(20, 3), P(20, 15), w, col); Line(P(9, 8), P(20, 6), w, col);
-                    RingIcon(P(6, 17), 3 * s, w, col, bg); RingIcon(P(17, 15), 3 * s, w, col, bg);
+                    Line(P(9, 17), P(9, 6), w, col); Line(P(9, 6), P(20, 3), w, col); Line(P(20, 3), P(20, 15), w, col); Line(P(9, 9), P(20, 6), w, col);
+                    RingIcon(P(6.5f, 17), 2.5f * s, w, col, bg); RingIcon(P(17.5f, 15), 2.5f * s, w, col, bg);
                     break;
                 case "sound":
                     Poly(new[] { P(3, 9), P(7, 9), P(12, 5), P(12, 19), P(7, 15), P(3, 15) }, w, col);
                     Line(P(16, 9), P(18, 12), w, col); Line(P(18, 12), P(16, 15), w, col);
-                    Line(P(19, 6), P(22.5f, 12), w, col); Line(P(22.5f, 12), P(19, 18), w, col);
+                    Line(P(19, 6), P(22, 12), w, col); Line(P(22, 12), P(19, 18), w, col);
                     break;
                 case "vibrate":
-                    Poly(new[] { P(8, 3), P(16, 3), P(16, 21), P(8, 21) }, w, col);
+                    RoundBox(new Rect(r.x + 8 * s, r.y + 3 * s, 8 * s, 18 * s), 2.5f * s, w, col, bg);
                     Line(P(4, 7), P(4, 17), w, col); Line(P(20, 7), P(20, 17), w, col);
                     break;
             }
@@ -248,6 +322,14 @@ namespace LiuBeiRPG.Game
         {
             Dot(Round(c, radius + w * 0.5f), col);
             Dot(Round(c, radius - w * 0.5f), bg);
+        }
+
+        // 空心圆角框：先画外框实心，再用底色挖掉里面
+        static void RoundBox(Rect r, float rad, float w, Color col, Color bg)
+        {
+            var o = new Rect(r.x - w * 0.5f, r.y - w * 0.5f, r.width + w, r.height + w);
+            Shape(o, col, rad + w * 0.5f);
+            Shape(Inset(o, w), bg, Mathf.Max(0.5f, rad - w * 0.5f));
         }
 
         static void Poly(Vector2[] pts, float w, Color col)
@@ -278,6 +360,5 @@ namespace LiuBeiRPG.Game
         public static Rect Round(Vector2 c, float r) { return new Rect(c.x - r, c.y - r, r * 2, r * 2); }
         public static Rect Inset(Rect r, float d) { return new Rect(r.x + d, r.y + d, r.width - d * 2, r.height - d * 2); }
         public static Color Fade(Color c, float a) { c.a *= a; return c; }
-        static Color Gray(Color c) { float l = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f; return new Color(l, l, l, c.a); }
     }
 }
