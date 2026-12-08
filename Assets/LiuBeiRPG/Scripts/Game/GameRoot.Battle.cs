@@ -606,8 +606,7 @@ namespace LiuBeiRPG.Game
             if (autoBattle && battleExit < 0f)   // 右上角“自动中”的牌子，点一下关掉
             {
                 var ar = new Rect(bx + bw - 172, by + 12, 160, 34);
-                Gfx.RoundRect(ar, Accent);
-                Gfx.Text(ar, "自动中 · 点击取消", 16, new Color(0.12f, 0.09f, 0.04f), TextAnchor.MiddleCenter, false, false);
+                Theme.Button(ar, "自动中 · 点击取消", 16, Theme.Accent, Theme.AccentInk, 0.5f);
                 if (Gfx.Clicked(ar)) autoBattle = false;
             }
             DrawScoutButton();
@@ -819,8 +818,7 @@ namespace LiuBeiRPG.Game
         {
             if (bstate == BState.Playing || bstate == BState.Result || battleExit >= 0f) { scouting = false; return; }
             var r = new Rect(bx + 12, by + 12, 96, 34);
-            Gfx.RoundRect(r, scouting ? Accent : new Color(0, 0, 0, 0.5f));
-            Gfx.Text(r, "侦察", 17, scouting ? new Color(0.12f, 0.09f, 0.04f) : Color.white, TextAnchor.MiddleCenter, false, !scouting);
+            Theme.Button(r, "侦察", 17, scouting ? Theme.Accent : Theme.Plate, scouting ? Theme.AccentInk : Theme.Ink, 0.5f);   // 开着是朱红，关着是绛红
             if (Gfx.Clicked(r)) scouting = !scouting;
         }
 
@@ -916,10 +914,13 @@ namespace LiuBeiRPG.Game
                 bool en = i >= enabled.Count || enabled[i];
                 var ir = cell(i);
                 if (sel) ir.y -= 3f;
-                if (sel) Gfx.RoundRect(ir, en ? Accent : new Color(0.5f, 0.45f, 0.35f));
-                else Gfx.Modern(ir, 0.92f);
-                var col = sel ? new Color(0.12f, 0.09f, 0.04f) : en ? Color.white : new Color(1, 1, 1, 0.35f);
-                Gfx.Text(ir, items[i], 25, col, TextAnchor.MiddleCenter, false, !sel);
+                // 选中 = 朱红剪纸（不能用的灰掉），其余 = 深绛紫面板
+                if (sel) Theme.Button(ir, items[i], 25, Theme.Accent, Theme.AccentInk, 0.75f, false, !en, true);
+                else
+                {
+                    Gfx.Modern(ir, 0.92f);
+                    Gfx.Text(ir, items[i], 25, en ? Color.white : new Color(1, 1, 1, 0.35f), TextAnchor.MiddleCenter, false, true);
+                }
                 if (Gfx.Clicked(ir)) { menuIndex = i; MenuConfirm(i); return; }
             }
         }

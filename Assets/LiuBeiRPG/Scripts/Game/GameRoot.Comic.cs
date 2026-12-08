@@ -6,7 +6,7 @@ namespace LiuBeiRPG.Game
 {
     /// <summary>
     /// 开场漫画：横屏整页看，竖屏一格一格推镜头看。每页一句旁白打字机打出来。
-    /// 确定 / 点屏幕：字没打完先打完，打完了下一格（竖屏）或下一页；取消 / 右上「跳过」：直接看完。
+    /// 确定 / 点屏幕：字没打完先打完，打完了下一格（竖屏）或下一页；取消 / 左上「跳过」：直接看完。
     /// </summary>
     public partial class GameRoot
     {
@@ -156,8 +156,11 @@ namespace LiuBeiRPG.Game
                 Gfx.Pill(new Rect(safe.xMax - 24 - (comicPages.Length - i) * 16, safe.yMax - 16, i == comicPage ? 12 : 8, 8),
                          i == comicPage ? new Color(1f, 0.83f, 0.25f) : new Color(1, 1, 1, 0.4f));
 
-            // 跳过：右上角小胶囊
-            var skip = new Rect(safe.xMax - 92, safe.y + 14, 76, 34);
+            // 跳过：左上角小胶囊（右上角是微信胶囊），微信里和胶囊同一行上下居中
+            float skipY = safe.y + 14;
+            Rect wxCap;
+            if (Gfx.TryCapsule(out wxCap)) skipY = wxCap.center.y - 17;
+            var skip = new Rect(safe.x + 16, skipY, 76, 34);
             Gfx.Pill(new Rect(skip.x - 3, skip.y - 3, skip.width + 6, skip.height + 6), new Color(0.13f, 0.1f, 0.28f, 0.9f));
             Gfx.Pill(skip, new Color(1f, 0.97f, 0.9f, 0.92f));
             Gfx.Text(skip, "跳过", 18, new Color(0.13f, 0.1f, 0.28f), TextAnchor.MiddleCenter, false, false);

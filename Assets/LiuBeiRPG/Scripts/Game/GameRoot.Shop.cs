@@ -93,8 +93,7 @@ namespace LiuBeiRPG.Game
             {
                 var tr = new Rect(r.x + 16 + i * 96, r.y + 12, 88, 44);
                 bool sel = i == shopTab;
-                Gfx.RoundRect(tr, sel ? Accent : new Color(1, 1, 1, 0.08f));
-                Gfx.Text(tr, tabs[i], 22, sel ? new Color(0.12f, 0.09f, 0.04f) : Color.white, TextAnchor.MiddleCenter, false, !sel);
+                MenuChip(tr, tabs[i], 22, sel);
                 if (Gfx.Clicked(tr)) { shopTab = i; shopSel = 0; }
             }
             Gfx.Text(new Rect(r.x + 216, r.y + 12, r.width - 216 - 124, 44), "金 " + party.Gold, 22, Accent, TextAnchor.MiddleRight);
@@ -134,8 +133,7 @@ namespace LiuBeiRPG.Game
             Gfx.Text(new Rect(x0, y, tw, 28), "持有 " + party.Count(cur.Id), 16, new Color(1, 1, 1, 0.55f), TextAnchor.MiddleRight);
             Gfx.Text(new Rect(x0, y + 32, tw, 60), cur.Desc, 16, new Color(1, 1, 1, 0.8f), TextAnchor.UpperLeft, true);
             bool ok = shopTab == 0 ? party.Gold >= cur.Price : cur.Price > 0;
-            Gfx.RoundRect(btn, ok ? Accent : new Color(1, 1, 1, 0.1f));
-            Gfx.Text(btn, shopTab == 0 ? "买" : "卖", 26, ok ? new Color(0.12f, 0.09f, 0.04f) : new Color(1, 1, 1, 0.4f), TextAnchor.MiddleCenter, false, false);
+            Theme.Button(btn, shopTab == 0 ? "买" : "卖", 26, Theme.Accent, Theme.AccentInk, 0.7f, false, !ok);
             if (Gfx.Clicked(btn)) ShopDeal(cur.Id);
             if (shopTab == 0) DrawShopFlies();
         }

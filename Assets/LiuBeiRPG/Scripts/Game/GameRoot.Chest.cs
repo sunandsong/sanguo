@@ -159,6 +159,12 @@ namespace LiuBeiRPG.Game
             if (bagTex != null) RotatedImage(br, bagTex, Mathf.Sin(since * 24f) * 25f * shake, Color.white);
         }
 
-        static Rect BagRect() { return new Rect(Gfx.VW - 8 - 48, 14, 48, 48); }   // 右上角，和左上角地名一样高（地名框 y 8～68，中线 38）
+        static Rect BagRect()
+        {
+            // 右上角，和左上角地名一样高（地名框 y 8～68，中线 38）；微信里右上角是胶囊，挪到胶囊正下方、右边对齐
+            Rect cap;
+            if (Gfx.TryCapsule(out cap)) return new Rect(cap.xMax - 48, cap.yMax + 10, 48, 48);
+            return new Rect(Gfx.VW - 8 - 48, 14, 48, 48);
+        }
     }
 }

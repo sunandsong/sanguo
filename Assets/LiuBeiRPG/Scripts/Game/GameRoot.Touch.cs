@@ -1,21 +1,26 @@
 using UnityEngine;
+using LiuBeiRPG.World;
 
 namespace LiuBeiRPG.Game
 {
     /// <summary>
-    /// 手机虚拟按键（只在大地图上、没有对话框时出现）：左下摇杆走路，右下 对话 / 菜单。
+    /// 手机虚拟按键（只在大地图上、没有对话框时出现）：左下摇杆走路，右下一个按钮——身边有人时是「对话」（会先转身面向他），
+    /// 其余时候是「菜单」。门、楼梯这类机关靠撞上去触发，不靠这个按钮。画风「皮影剪纸」（Theme）。
     /// 用 Input.touches 读多指（IMGUI 只认第一根手指，按着摇杆再点按钮会丢），结果塞进 held / OnKey，跟键盘走同一条路。
     /// 对话、选项、战斗本来就能直接点，不用这套。
     /// </summary>
     public partial class GameRoot
     {
         const float JoyR = 70f, KnobR = 30f, DeadZone = 18f;
-        const float BtnA = 46f, BtnB = 36f;
+        const float BtnR = 50f;
 
         int joyFinger = -1;
         Vector2 joyBase, joyKnob;
         InputKey? joyKey;
-        float pressA = -10f, pressB = -10f;   // 按下的时刻，画按下的缩放
+        int pressBtn = -1;   // 只跟踪按压外观
+        bool btnTalk;        // 这一帧按钮是「对话」还是「菜单」（按下的那一刻和画出来的一致）
+        float talkSince = -10;
+        float lastTouch;
 
         // UnityEngine.Device 版会跟着 Device Simulator 变；UnityEngine.Application 在编辑器里永远是 false
         // 微信开发者工具报 macOS，isMobilePlatform 是 false，所以再看能不能触摸
@@ -23,23 +28,63 @@ namespace LiuBeiRPG.Game
 
         bool TouchUiShown { get { return TouchUi && mode == Mode.Map && !UiBusy; } }
 
-        // 静止时摇杆底座、两个按钮的位置（虚拟坐标，贴安全区左下 / 右下）
+        // 静止时摇杆底座、按钮的位置（虚拟坐标，贴安全区左下 / 右下）
         static Vector2 JoyHome { get { var s = Gfx.SafeArea; return new Vector2(s.x + 40 + JoyR, s.yMax - 40 - JoyR); } }
-        static Vector2 BtnAPos { get { var s = Gfx.SafeArea; return new Vector2(s.xMax - 36 - BtnA, s.yMax - 70 - BtnA); } }
-        static Vector2 BtnBPos { get { var s = Gfx.SafeArea; return new Vector2(BtnAPos.x - BtnA - 30 - BtnB, s.yMax - 30 - BtnB); } }
+        static Vector2 BtnPos { get { var s = Gfx.SafeArea; return new Vector2(s.xMax - 40 - BtnR, s.yMax - 60 - BtnR); } }
+
+        /// <summary>身边能说话的人：先看面前那格，再看另外三个方向。dx/dy 是他相对刘备的方向。</summary>
+        Npc TalkTarget(out int dx, out int dy)
+        {
+            dx = faceX; dy = faceY;
+            if (map == null) return null;
+            var front = TalkableAt(px + faceX, py + faceY);
+            if (front != null) return front;
+            int[] dirs = { 0, 1, 0, -1, 1, 0, -1, 0 };
+            for (int i = 0; i < dirs.Length; i += 2)
+            {
+                var n = TalkableAt(px + dirs[i], py + dirs[i + 1]);
+                if (n != null) { dx = dirs[i]; dy = dirs[i + 1]; return n; }
+            }
+            return null;
+        }
+
+        Npc TalkableAt(int x, int y)
+        {
+            var n = map.NpcAt(x, y);
+            return n != null && n.Visible() && n.Talk != null ? n : null;
+        }
 
         static Vector2 ToVirtual(Vector2 p) { return new Vector2(p.x * Gfx.VW / Screen.width, (Screen.height - p.y) * Gfx.VH / Screen.height); }
 
         void UpdateTouch()
         {
-            if (!TouchUiShown) { ReleaseJoy(); return; }
+            if (!TouchUiShown) { ReleaseJoy(); pressBtn = -1; return; }
+            int tdx, tdy;
+            bool talk = TalkTarget(out tdx, out tdy) != null;
+            if (talk && !btnTalk) talkSince = Time.unscaledTime;   // 刚走到人旁边：按钮闪一下提示
+            btnTalk = talk;
+            bool holding = false;
             foreach (var t in Touches())
             {
+                lastTouch = Time.unscaledTime;
                 var p = ToVirtual(t.position);
+                bool down = t.phase != TouchPhase.Ended && t.phase != TouchPhase.Canceled;
+                holding |= down && t.fingerId == pressBtn;
                 if (t.phase == TouchPhase.Began)
                 {
-                    if ((p - BtnAPos).magnitude < BtnA + 12) { pressA = Time.time; OnKey(InputKey.Confirm); }
-                    else if ((p - BtnBPos).magnitude < BtnB + 12) { pressB = Time.time; OnKey(InputKey.Cancel); }
+                    if ((p - BtnPos).magnitude < BtnR + 14)
+                    {
+                        holding = true; pressBtn = t.fingerId;
+                        if (btnTalk)
+                        {
+                            // 人在侧面或背后：先转过去面向他，再走「确定」那条路（Investigate）
+                            faceX = tdx; faceY = tdy;
+                            var lp = Puppet(party.Members[0]);
+                            if (lp != null) lp.Facing = FacingOf(tdx, tdy);
+                            OnKey(InputKey.Confirm);
+                        }
+                        else OnKey(InputKey.Cancel);
+                    }
                     else if (joyFinger < 0 && p.x < Gfx.VW * 0.5f) { joyFinger = t.fingerId; joyBase = p; joyKnob = p; }   // 左半屏哪里按下，摇杆就挪到哪里
                 }
                 else if (t.fingerId == joyFinger)
@@ -55,9 +100,10 @@ namespace LiuBeiRPG.Game
                     if (joyKey != null) held.Remove(joyKey.Value);
                     joyKey = k;
                     if (k != null) { held.Add(k.Value); OnKey(k.Value); }
-                    if (!TouchUiShown) { ReleaseJoy(); return; }   // 这一步踩出了对话或战斗
+                    if (!TouchUiShown) { ReleaseJoy(); pressBtn = -1; return; }   // 这一步踩出了对话或战斗
                 }
             }
+            if (!holding) pressBtn = -1;
         }
 
         // 没有真触摸时拿鼠标冒充一根手指：Device Simulator 有时只给鼠标事件，编辑器里也能点着测
@@ -82,50 +128,44 @@ namespace LiuBeiRPG.Game
         void DrawTouchUi()
         {
             if (!TouchUiShown || Event.current.type != EventType.Repaint) return;
+            var old = GUI.color;
+            GUI.color = new Color(1, 1, 1, Mathf.Lerp(1f, 0.65f, Mathf.Clamp01(Time.unscaledTime - lastTouch - 3f)));   // 3 秒没碰就淡一点
+
+            // 摇杆（皮影剪纸）：半透明绛紫圆盘 + 内圈虚线，摇杆头是朱红小圆钮
             bool on = joyFinger >= 0;
             var c = on ? joyBase : JoyHome;
-            Disc(c, JoyR, new Color(0, 0, 0, 0.28f));
-            Ring(c, JoyR, new Color(1, 1, 1, on ? 0.5f : 0.3f));
-            Disc(on ? joyKnob : c, KnobR, new Color(1, 1, 1, on ? 0.7f : 0.45f));
-            TouchButton(BtnAPos, BtnA, "对话", pressA);
-            TouchButton(BtnBPos, BtnB, "菜单", pressB);
-        }
+            Theme.Circle(c, JoyR, Theme.Stick);
+            Theme.DashedCircle(c, JoyR - 15, Theme.Fade(Theme.Ink, 0.48f));
+            var knob = Theme.Circle(on ? joyKnob : c, KnobR, Theme.Accent);
+            RingAt(knob, 9, 2, Theme.Fade(Theme.AccentInk, 0.65f), Theme.Accent);
 
-        void TouchButton(Vector2 c, float r, string label, float pressed)
-        {
-            float k = Time.time - pressed < 0.12f ? 0.9f : 1f;
-            Disc(c, r * k, new Color(0, 0, 0, 0.35f));
-            Ring(c, r * k, new Color(Accent.r, Accent.g, Accent.b, 0.7f));
-            Gfx.Text(new Rect(c.x - r, c.y - r, r * 2, r * 2), label, r > 40 ? 20 : 17, new Color(1, 1, 1, 0.9f), TextAnchor.MiddleCenter);
-        }
-
-        static void Disc(Vector2 c, float r, Color col) { Tinted(new Rect(c.x - r, c.y - r, r * 2, r * 2), DiscTex(), col); }
-        // RingTex 的圈画在 0.82 半径处，放大一点让它贴着圆盘边
-        static void Ring(Vector2 c, float r, Color col) { r /= 0.82f; Tinted(new Rect(c.x - r, c.y - r, r * 2, r * 2), RingTex(), col); }
-
-        static void Tinted(Rect r, Texture2D tex, Color col)
-        {
-            var old = GUI.color;
-            GUI.color = col;
-            Gfx.Image(r, tex);
+            // 情境按钮：身边有人 = 朱红「对话」（刚变过来时金色光环扩散一次），否则绛红「菜单」
+            bool pressed = pressBtn >= 0;
+            var fill = btnTalk ? Theme.Accent : Theme.Plate;
+            var ink = btnTalk ? Theme.AccentInk : Theme.Ink;
+            float pulse = Mathf.Clamp01((Time.unscaledTime - talkSince) / 0.75f);
+            if (btnTalk && pulse < 1f) RingAt(BtnPos, BtnR * Mathf.Lerp(0.93f, 1.65f, pulse), 4, Theme.Fade(Theme.Flare, 1 - pulse), Color.clear);
+            var bc = Theme.Circle(BtnPos, BtnR, fill, 1f, pressed);
+            Theme.Icon(btnTalk ? "chat" : "menu", new Rect(bc.x - 15, bc.y - 26, 30, 30), ink, fill);
+            Gfx.Text(new Rect(bc.x - BtnR, bc.y + 6, BtnR * 2, 24), btnTalk ? "对话" : "菜单", 20, ink, TextAnchor.MiddleCenter, false, false);
             GUI.color = old;
         }
 
-        static Texture2D discTex;
-
-        static Texture2D DiscTex()
+        /// <summary>空心圆环：先画实心圆，再用底色挖掉中间；底色是透明时用细线段拼一圈。</summary>
+        static void RingAt(Vector2 c, float r, float w, Color col, Color bg)
         {
-            if (discTex != null) return discTex;
-            const int n = 64;
-            discTex = new Texture2D(n, n) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    float d = new Vector2(x - n / 2f + 0.5f, y - n / 2f + 0.5f).magnitude / (n / 2f);
-                    discTex.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01((1f - d) * 16f)));
-                }
-            discTex.Apply();
-            return discTex;
+            if (bg.a > 0)
+            {
+                Gfx.Pill(Theme.Round(c, r), GUI.color * col);
+                Gfx.Pill(Theme.Round(c, r - w), GUI.color * bg);
+                return;
+            }
+            int n = Mathf.Max(16, Mathf.RoundToInt(r * 0.6f));
+            for (int i = 0; i < n; i++)
+            {
+                float a0 = i * Mathf.PI * 2 / n, a1 = (i + 1) * Mathf.PI * 2 / n;
+                Theme.Line(c + new Vector2(Mathf.Cos(a0), Mathf.Sin(a0)) * r, c + new Vector2(Mathf.Cos(a1), Mathf.Sin(a1)) * r, w, col);   // Line 自己会乘 GUI.color
+            }
         }
     }
 }

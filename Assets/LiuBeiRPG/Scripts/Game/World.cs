@@ -17,7 +17,26 @@ namespace LiuBeiRPG.Game
         static float z;
         static readonly List<PuppetDraw> draws = new List<PuppetDraw>();
 
-        public static void Begin() { z = 50f; }
+        static Rect view;            // 相机看得到的世界范围（y 向上），画之前先比一下，看不到的不提交
+        static bool cull;
+        const float CullPad = 2f;    // 留 2 格余量：植物摆动、人被挤开、描边偏移都在顶点着色器里，包围盒算不到
+
+        /// <summary>每帧开头调。view 是相机看得到的世界范围（y 向上）；不传就不裁剪。</summary>
+        public static void Begin(Rect? cameraView = null)
+        {
+            z = 50f;
+            cull = cameraView.HasValue;
+            if (cull) view = cameraView.Value;
+        }
+
+        /// <summary>单位方块经 m 变换后的包围盒完全在视野外：quad 的包围盒设成了 10000（剪切变换），Unity 自己剔不掉，这里替它剔。</summary>
+        static bool Offscreen(Matrix4x4 m)
+        {
+            if (!cull) return false;
+            float x0 = m.m03 + Mathf.Min(0, m.m00) + Mathf.Min(0, m.m01), x1 = m.m03 + Mathf.Max(0, m.m00) + Mathf.Max(0, m.m01);
+            float y0 = m.m13 + Mathf.Min(0, m.m10) + Mathf.Min(0, m.m11), y1 = m.m13 + Mathf.Max(0, m.m10) + Mathf.Max(0, m.m11);
+            return x1 < view.xMin - CullPad || x0 > view.xMax + CullPad || y1 < view.yMin - CullPad || y0 > view.yMax + CullPad;
+        }
 
         /// <summary>按格子坐标（y 向下，和 Rect 一样）贴一张图。uv 只取贴图的一部分（0..1，y 向上），默认整张。
         /// fx 让它动（见 World.shader：x 幅度，y 频率，z 相位，w 模式），水面模式要带 mask。</summary>
@@ -50,6 +69,7 @@ namespace LiuBeiRPG.Game
                 m.SetFloat("_DstBlend", (float)dst);
             }
             var mtx = Matrix4x4.TRS(new Vector3(r.x, -r.yMax, z), Quaternion.identity, new Vector3(r.width, r.height, 1));
+            if (Offscreen(mtx)) return;
             z -= 0.001f;
             blendMpb.Clear();
             blendMpb.SetTexture("_MainTex", tex);
@@ -92,11 +112,25 @@ namespace LiuBeiRPG.Game
         /// <summary>waterY 不是 NaN 时人站在浅水里：世界 y 低于它的部分染水色、淡出。</summary>
         public static void Puppet(PuppetActor a, Vector2 foot, float s, Color tint, float waterY = float.NaN)
         {
+            PuppetOutlined(a, foot, s, tint, waterY, null, 0, default(Color));
+        }
+
+        /// <summary>带深色描边的骨骼角色：剪影朝 outlineDirs 个方向各偏 outlineOffset 先画一遍，再画本体。
+        /// 姿势只算一次（原来每个方向调一次 Puppet，同一个姿势要算 9 遍）。</summary>
+        public static void PuppetOutlined(PuppetActor a, Vector2 foot, float s, Color tint, float waterY, Vector2[] outlineDirs, float outlineOffset, Color outline)
+        {
             var clip = float.IsNaN(waterY) ? Vector4.zero : new Vector4(waterY, 1, 0, 0);
             PuppetPose.Pose(a.Rig, a.Skin, a.Clip, a.Facing, a.Time, draws, a.Weapon);
             bool ready = true;
             foreach (var d in draws) ready &= PuppetTex(d.tex) != null;   // 部件没下齐就整个人先不画，免得只露半个身子
             if (!ready) return;
+            if (outlineDirs != null)
+                foreach (var dir in outlineDirs) PuppetParts(a, foot + dir * outlineOffset, s, outline, clip);
+            PuppetParts(a, foot, s, tint, clip);
+        }
+
+        static void PuppetParts(PuppetActor a, Vector2 foot, float s, Color tint, Vector4 clip)
+        {
             foreach (var d in draws)
             {
                 var tex = PuppetTex(d.tex);
@@ -113,6 +147,7 @@ namespace LiuBeiRPG.Game
         static void Draw(Texture tex, Matrix4x4 m, Color c, float flash, Vector4 uvST, Vector4 fx = default(Vector4), Texture mask = null, Vector4 clip = default(Vector4), float push = 0)
         {
             if (tex == null) return;   // 云上的图没下完
+            if (Offscreen(m)) return;
             if (quad == null) Init();
             m.m23 = z;
             z -= 0.001f;

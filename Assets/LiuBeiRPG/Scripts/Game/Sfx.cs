@@ -12,10 +12,12 @@ namespace LiuBeiRPG.Game
         static readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         static AudioSource[] pool;
         static readonly Dictionary<string, float> lastAt = new Dictionary<string, float>();
+        public static bool EffectsEnabled = true;
 
         /// <summary>pitch 在 1±jitter 里随机，连续同一个声（脚步、金币）听着不机械。同一个声 0.03 秒内只响一次。</summary>
         public static void Play(string name, float volume = 1f, float jitter = 0f)
         {
+            if (!EffectsEnabled) return;
             AudioClip clip;
             if (!clips.TryGetValue(name, out clip)) clips[name] = clip = Resources.Load<AudioClip>("Audio/" + name);
             if (clip == null) return;
@@ -48,6 +50,19 @@ namespace LiuBeiRPG.Game
         static AudioSource music;
         static string playing;
         const float MusicVolume = 0.25f;
+        static bool musicEnabled = true;
+
+        public static bool MusicEnabled
+        {
+            get { return musicEnabled; }
+            set
+            {
+                if (musicEnabled == value) return;
+                musicEnabled = value;
+                // 只静音，音量照常走淡入淡出。
+                if (music != null) music.mute = !value;
+            }
+        }
 
         /// <summary>背景音乐，每帧调，传这会儿该放哪首（Resources/Audio/bgm_xxx，null = 静音；本地没有就从云上下，见 Remote.Audio）。换曲：旧的 0.5 秒淡出，新的 1 秒淡入。</summary>
         public static void Music(string name)
@@ -60,6 +75,7 @@ namespace LiuBeiRPG.Game
                 music.loop = true;
                 music.playOnAwake = false;
                 music.volume = 0f;
+                music.mute = !musicEnabled;
             }
             float dt = Time.unscaledDeltaTime;
             if (name == playing && name != null && music.clip == null)

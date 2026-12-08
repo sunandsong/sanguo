@@ -249,7 +249,8 @@ namespace LiuBeiRPG.Game
             cam.orthographicSize = Gfx.VH / tile * 0.5f;
             cam.transform.position = new Vector3((Gfx.VW * 0.5f - origin.x) / tile, -(Gfx.VH * 0.5f - origin.y) / tile, -100f);
             postFx.Grade = Gfx.Hex(map.Grade) * CandleFlicker;
-            World.Begin();
+            float halfH = cam.orthographicSize, halfW = halfH * Gfx.VW / Gfx.VH;
+            World.Begin(new Rect(cam.transform.position.x - halfW, cam.transform.position.y - halfH, halfW * 2, halfH * 2));
             UpdateSky(Time.deltaTime);
             UpdateWind();
             UpdateCritters(mode == Mode.Map ? Time.deltaTime : 0);
@@ -329,11 +330,8 @@ namespace LiuBeiRPG.Game
                         var rect = ChestRect(npc, new Rect(npc.X + 0.5f - s / 2, npc.Y + 0.95f - s, s, s));
                         World.Quad(ShadowTex(), new Rect(npc.X + 0.5f - s * 0.4f, npc.Y + 0.95f - s * 0.12f, s * 0.8f, s * 0.2f), Color.white);
                         float o = 1.5f / tile;
-                        for (int i = 0; i < 8; i++)
-                        {
-                            float ang = i * Mathf.PI / 4f;
-                            World.Quad(tex, new Rect(rect.x + Mathf.Cos(ang) * o, rect.y + Mathf.Sin(ang) * o, rect.width, rect.height), new Color(0.14f, 0.09f, 0.06f));
-                        }
+                        foreach (var dir in OutlineDirs)
+                            World.Quad(tex, new Rect(rect.x + dir.x * o, rect.y + dir.y * o, rect.width, rect.height), new Color(0.14f, 0.09f, 0.06f));
                         World.Quad(tex, rect, Color.white);
                     });
                     continue;
@@ -475,6 +473,7 @@ namespace LiuBeiRPG.Game
             }
 
             DrawHud();
+            DrawSettingsButton();
         }
         float tile;       // 每格多大（虚拟像素）
         Vector2 origin;   // 格子 (0,0) 的左上角在屏幕上的位置
@@ -518,16 +517,15 @@ namespace LiuBeiRPG.Game
                 World.Quad(ShadowTex(), new Rect(foot.x - 0.26f * k, -foot.y - 0.07f * k, 0.52f * k, 0.14f * k), Color.white);
             }
             // 深色描边：剪影朝 8 个方向各偏一点先画，贴近地图像素画的粗描边（偏 1.2 虚拟像素）
-            var outline = new Color(0.14f, 0.09f, 0.06f);
-            float o = 1.2f / tile;
-            for (int i = 0; i < 8; i++)
-            {
-                float ang = i * Mathf.PI / 4f;
-                World.Puppet(a, foot + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * o, scale, outline, waterY);
-            }
             // 身上乘这张地图的环境光，室内压暗、户外略暖；阵亡压灰
-            World.Puppet(a, foot, scale, dead ? new Color(0.5f, 0.5f, 0.5f) : Gfx.Hex(map.Light), waterY);
+            World.PuppetOutlined(a, foot, scale, dead ? new Color(0.5f, 0.5f, 0.5f) : Gfx.Hex(map.Light), waterY,
+                OutlineDirs, 1.2f / tile, new Color(0.14f, 0.09f, 0.06f));
         }
+        /// <summary>描边方向：电脑上 8 个方向；手机上只取 4 个斜方向，人物的 draw call 少一半，1 像素多的描边看不出差别。</summary>
+        static readonly Vector2[] OutlineDirs = Application.isMobilePlatform
+            ? new[] { new Vector2(0.7071f, 0.7071f), new Vector2(-0.7071f, 0.7071f), new Vector2(-0.7071f, -0.7071f), new Vector2(0.7071f, -0.7071f) }
+            : new[] { new Vector2(1, 0), new Vector2(0.7071f, 0.7071f), new Vector2(0, 1), new Vector2(-0.7071f, 0.7071f), new Vector2(-1, 0), new Vector2(-0.7071f, -0.7071f), new Vector2(0, -1), new Vector2(0.7071f, -0.7071f) };
+
         static Texture2D shadowTex;
 
         /// <summary>脚下的软阴影：中间深、边缘渐隐的椭圆（画的时候压扁）。</summary>
@@ -566,27 +564,16 @@ namespace LiuBeiRPG.Game
         Rect TileRect(int x, int y) { return new Rect(origin.x + x * tile, origin.y + y * tile, tile, tile); }
         static Rect Inset(Rect r, float d) { return new Rect(r.x + d, r.y + d, r.width - d * 2, r.height - d * 2); }
 
-        /// <summary>左上角地名牌：有 Resources/Map/Art/place_name_plate 就垫底图，金字加深褐描边。</summary>
+        /// <summary>左上角地名牌（皮影剪纸风格），微信里和胶囊同一行。</summary>
         void DrawHud()
         {
-            var r = new Rect(8, 8, 180, 60);
-            var plate = Gfx.Tex("Art/place_name_plate");
-            if (plate != null) Gfx.Image(r, plate);
-            else
-            {
-                // 没底图时两侧画细金线代替
-                var line = new Color(1f, 0.85f, 0.35f, 0.7f);
-                Gfx.Rect(new Rect(r.x + 10, r.center.y, 22, 1.5f), line);
-                Gfx.Rect(new Rect(r.xMax - 32, r.center.y, 22, 1.5f), line);
-            }
-            var outline = new Color(0.22f, 0.12f, 0.05f);
-            for (int i = 0; i < 8; i++)
-            {
-                float ang = i * Mathf.PI / 4f;
-                var o = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * 2f;
-                Gfx.Text(new Rect(r.x + o.x, r.y + o.y, r.width, r.height), map.Name, 24, outline, TextAnchor.MiddleCenter, false, false);
-            }
-            Gfx.Text(r, map.Name, 24, new Color(1f, 0.85f, 0.35f), TextAnchor.MiddleCenter);
+            // 微信里竖直中线对齐右上角胶囊；其它平台照旧 y 8～68
+            float cy = 38;
+            Rect cap;
+            if (Gfx.TryCapsule(out cap)) cy = cap.center.y;
+            // 皮影剪纸（Theme）：绛红剪纸牌 + 左侧金菱形
+            var r = Theme.Surface(new Rect(Gfx.SafeArea.x + 16, cy - 28, 180, 56), Theme.Plate, 1f, false, false, true);
+            Gfx.Text(new Rect(r.x + 14, r.y, r.width - 14, r.height), map.Name, map.Name.Length > 4 ? 22 : 27, Theme.Ink, TextAnchor.MiddleCenter, false, false);
         }
     }
 }

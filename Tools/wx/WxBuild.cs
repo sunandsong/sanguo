@@ -13,9 +13,11 @@ public static class WxBuild
         var c = WXConvertCore.config;
         c.ProjectConf.projectName = "刘备英雄传";
         c.ProjectConf.Appid = "wxd2614ebe0d3da219";
-        c.ProjectConf.DST = "/Users/songzhang/Desktop/LiuBeiRPG-Demo/Build/wxgame";
+        c.ProjectConf.DST = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "../../wxgame"));   // Build/_wxproj/Assets → Build/wxgame
         c.ProjectConf.relativeDST = "../wxgame";
         c.ProjectConf.CDN = Environment.GetEnvironmentVariable("WX_CDN") ?? "";
+        c.CompileOptions.Webgl2 = true;            // Unity 6 只出 WebGL2；不勾的话模板按 WebGL1 建上下文，拿不到设备（NullGfxDevice），加载完黑屏
+        c.ProjectConf.compressDataPackage = true;  // 首包资源包 brotli 压缩（.bin.br），从云上下得快
         c.ProjectConf.bundlePathIdentifier = "StreamingAssets;liubei/;";   // 云上的图（Remote.cs）也走微信的文件缓存，下过一次就不再下
         var f = c.ProjectConf.GetType().GetField("Orientation");
         f.SetValue(c.ProjectConf, Enum.Parse(f.FieldType, Enum.GetNames(f.FieldType).First(n => n.StartsWith("Portrait"))));

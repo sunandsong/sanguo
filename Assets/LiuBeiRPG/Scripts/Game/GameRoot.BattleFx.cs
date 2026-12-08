@@ -51,6 +51,7 @@ namespace LiuBeiRPG.Game
         {
             float power = kill ? 1.6f : crit ? 1.3f : 1f;
             Sfx.Play("blood", 0.45f * power, 0.1f);   // 噗：喷得越猛越响
+            if (vibrateEnabled) Vibrate();
             int n = Mathf.RoundToInt(70 * power * power);
             for (int i = 0; i < n; i++)
             {

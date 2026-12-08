@@ -207,7 +207,7 @@ namespace LiuBeiRPG.Game
             // 外框：升级后变成亮金色，爆开时最亮，之后一直轻轻呼吸
             var frame = new Color(Accent.r, Accent.g, Accent.b, 0.35f);
             if (up && lu > 0) frame = new Color(1f, 0.85f, 0.4f, 0.5f + 0.5f * Mathf.Exp(-lu * 2.5f) + 0.12f * Mathf.Sin(Time.time * 5f));
-            Gfx.RoundRect(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), frame);
+            Gfx.RoundRect(new Rect(r.x - 8, r.y - 8, r.width + 16, r.height + 18), frame);   // 金光垫在剪纸框后面，只从边上透出来
             Gfx.Modern(r, 0.96f);
             bool repaint = Event.current.type == EventType.Repaint;
 

@@ -4,15 +4,16 @@ using UnityEngine;
 namespace LiuBeiRPG.Game
 {
     /// <summary>
-    /// 首页「关于我们」：版式、底图（Art/about_bg，720×1280）和文案照登天闯关（woyaoshangtian 的 Story.ts ABOUT_PAGE）。
+    /// 首页「关于我们」：皮影剪纸风格（Theme），文案照登天闯关（woyaoshangtian 的 Story.ts ABOUT_PAGE）。
     /// 底图上的位置是量图量的：紫标题条中心 y 108、浅蓝面板 y 231~1039、黄底牌中心 y 1179。底牌点一下复制邮箱。
     /// </summary>
     public partial class GameRoot
     {
         const string AboutEmail = "quandoufa@quandoufa.cn";
-        static readonly string AboutText = string.Join("\n", new[]
+        // 属性不是字段：Application.version 要在主线程取，别放进静态初始化
+        static string AboutText => string.Join("\n", new[]
         {
-            "济南泉都发科技有限公司",
+            "济南泉都发科技有限公司  v" + Application.version,
             "",
             "我们是来自泉城济南的一支小团队，",
             "专注于制作好玩、耐玩的原创小游戏。",
@@ -37,62 +38,41 @@ namespace LiuBeiRPG.Game
 
         void DrawAbout()
         {
-            // 底图露不到的上下两边，补上底图边缘的颜色
-            Gfx.Rect(new Rect(0, 0, Gfx.VW, Gfx.VH * 0.5f), new Color32(14, 147, 254, 255));
-            Gfx.Rect(new Rect(0, Gfx.VH * 0.5f, Gfx.VW, Gfx.VH * 0.5f), new Color32(157, 102, 252, 255));
-            // 等比放进屏幕，顶上让出刘海和微信胶囊
-            float top = Mathf.Max(Gfx.SafeArea.y, Gfx.VH * 0.06f);
-            float s = Mathf.Min(Gfx.VW / 720f, (Gfx.VH - top) / 1280f);
-            float ox = (Gfx.VW - 720 * s) * 0.5f, oy = top + (Gfx.VH - top - 1280 * s) * 0.5f;
-            Func<float, float, float, float, Rect> R = (x, y, w, h) => new Rect(ox + x * s, oy + y * s, w * s, h * s);   // 底图像素 → 屏幕
-            Gfx.Image(R(0, 0, 720, 1280), Gfx.Tex("Art/about_bg"));
+            // 皮影剪纸（Theme）：斜条纹戏幕铺底，中间一张纸卡（内圈虚线），朱红「复制邮箱」按钮
+            Theme.Stripes(new Rect(0, 0, Gfx.VW, Gfx.VH));
+            var safe = Gfx.SafeArea;
+            Rect cap;
+            float top = Gfx.TryCapsule(out cap) ? cap.yMax + 30 : Mathf.Max(safe.y, 8) + 74;   // 让开后退钮那一行
+            float bottom = safe.yMax - 40;
+            const float DesignH = 736;   // 设计稿里卡片高（960 - 142 - 82）
+            float k = Mathf.Clamp((bottom - top) / DesignH, 0.62f, 1f);
+            float w = Mathf.Min(safe.width - 64, 476);
+            var card = new Rect(safe.center.x - w * 0.5f, top, w, Mathf.Min(bottom - top, DesignH));
+            Theme.Surface(card, Theme.Paper, k);
+            Theme.DashedRect(Theme.Inset(card, 16 * k), new Color32(168, 49, 83, 120));
 
-            // 标题：奶油色字 + 紫描边
-            var tr = R(150, 68, 420, 80);
-            int ts = Mathf.RoundToInt(40 * s);
-            var outline = new Color32(60, 24, 110, 220);
-            for (int i = 0; i < 8; i++)
-            {
-                float a = i * Mathf.PI / 4, d = 2.5f * s;
-                Gfx.Text(new Rect(tr.x + Mathf.Cos(a) * d, tr.y + Mathf.Sin(a) * d, tr.width, tr.height), "关于我们", ts, outline, TextAnchor.MiddleCenter, false, false);
-            }
-            Gfx.Text(tr, "关于我们", ts, new Color32(255, 248, 230, 255), TextAnchor.MiddleCenter, false, false);
+            Gfx.Text(new Rect(card.x, card.y + 34 * k, card.width, 46 * k), "关于我们", Mathf.RoundToInt(37 * k), Theme.PaperInk, TextAnchor.MiddleCenter, false, false);
+            var copy = new Rect(card.center.x - 121 * k, card.yMax - 30 * k - 55 * k, 242 * k, 55 * k);
+            var story = new Rect(card.x + 26 * k, card.y + 90 * k, card.width - 52 * k, copy.y - card.y - 100 * k);
+            Gfx.Text(story, AboutText, Mathf.RoundToInt(19 * k), Theme.PaperInk, TextAnchor.MiddleCenter, true, false);
 
-            Gfx.Text(R(100, 278, 520, 740), AboutText, Mathf.RoundToInt(25 * s), new Color32(38, 42, 92, 255), TextAnchor.MiddleCenter, true, false);
-
-            var foot = R(140, 1124, 440, 110);
             bool copied = Time.time - aboutCopiedAt < 1.5f;
-            Gfx.Text(foot, copied ? "已复制" : "点此复制邮箱", Mathf.RoundToInt(24 * s), new Color32(110, 52, 0, 255), TextAnchor.MiddleCenter, false, false);
-            if (Gfx.Clicked(foot)) { CopyText(AboutEmail); aboutCopiedAt = Time.time; }
+            Theme.Button(copy, copied ? "已复制" : "点此复制邮箱", Mathf.RoundToInt(21 * k), Theme.Accent, Theme.AccentInk, k);
+            if (Gfx.Clicked(copy)) { CopyText(AboutEmail); aboutCopiedAt = Time.time; }
 
             if (BackButton()) aboutOpen = false;
         }
 
-        /// <summary>左上角后退钮（关于我们、读档页共用），和胶囊同一行；点到返回 true。</summary>
+        /// <summary>左上角后退钮（关于我们、读档页共用），微信里和胶囊同一行；点到返回 true。绛红剪纸方块 + 返回箭头。</summary>
         bool BackButton()
         {
-            // 左上角后退钮，和胶囊同一行；画风照底图的黄底牌：深紫粗描边 + 黄面 + 下沿橙色唇边 + 高光，箭头用两段圆头粗线画
-            var back = new Rect(Gfx.SafeArea.x + 16, Mathf.Max(Gfx.SafeArea.y, 8) + 4, 44, 44);
-            var purple = new Color32(60, 24, 110, 255);
-            Gfx.Pill(new Rect(back.x, back.y + 3, back.width, back.height), new Color(0.15f, 0.05f, 0.35f, 0.35f));   // 投影
-            Gfx.Pill(back, purple);
-            Gfx.Pill(new Rect(back.x + 3, back.y + 3, back.width - 6, back.height - 6), new Color32(255, 150, 20, 255));
-            Gfx.Pill(new Rect(back.x + 3, back.y + 3, back.width - 6, back.height - 10), new Color32(255, 210, 60, 255));
-            Gfx.Pill(new Rect(back.x + 11, back.y + 8, 9, 5), new Color(1, 1, 1, 0.8f));
-            var c = back.center + new Vector2(-2, -1);
-            ChevronStroke(c + new Vector2(0, -6), -45, purple);   // GUI 的 y 朝下：-45° 是往右上，上半笔
-            ChevronStroke(c + new Vector2(0, 6), 45, purple);     // 下半笔往右下，两笔左端在 c 左边 6 处相接
+            float by = Mathf.Max(Gfx.SafeArea.y, 8) + 4;
+            Rect cap;
+            if (Gfx.TryCapsule(out cap)) by = cap.center.y - 22;
+            var back = Theme.Surface(new Rect(Gfx.SafeArea.x + 16, by, 44, 44), Theme.Plate);
+            Theme.Icon("back", new Rect(back.center.x - 12, back.center.y - 12, 24, 24), Theme.Ink, Theme.Plate);
             return Gfx.Clicked(new Rect(back.x - 10, back.y - 10, back.width + 20, back.height + 20));
         }
 
-        /// <summary>箭头的一笔：以 at 为中心、旋转 deg 度的圆头粗线（不用 RotateAroundPivot，理由见 WeaponIcon）。</summary>
-        static void ChevronStroke(Vector2 at, float deg, Color c)
-        {
-            var old = GUI.matrix;
-            var p = (Vector3)at;
-            GUI.matrix = old * Matrix4x4.TRS(p, Quaternion.Euler(0, 0, deg), Vector3.one) * Matrix4x4.TRS(-p, Quaternion.identity, Vector3.one);
-            Gfx.Pill(new Rect(at.x - 9, at.y - 3, 18, 6), c);
-            GUI.matrix = old;
-        }
     }
 }

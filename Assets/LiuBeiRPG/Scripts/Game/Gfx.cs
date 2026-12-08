@@ -33,6 +33,29 @@ namespace LiuBeiRPG.Game
             }
         }
 
+        /// <summary>微信右上角胶囊（wx.getMenuButtonBoundingClientRect，CSS 像素）和窗口宽（CSS 像素）。
+        /// WxGlue 启动时填；编辑器、Mac 包里窗口宽是 0，表示没有胶囊。</summary>
+        public static Rect CapsuleCss;
+        public static float WindowWidthCss;
+        /// <summary>WxGlue 填：去微信取胶囊位置、写进上面两个字段。第一次用到时才调，只调一次，出错就当没有胶囊。</summary>
+        public static System.Action CapsuleQuery;
+
+        /// <summary>胶囊在虚拟坐标里的位置；不在微信里返回 false。</summary>
+        public static bool TryCapsule(out Rect r)
+        {
+            r = default(Rect);
+            if (CapsuleQuery != null)
+            {
+                var q = CapsuleQuery;
+                CapsuleQuery = null;
+                try { q(); } catch (System.Exception e) { Debug.LogWarning("取微信胶囊位置失败：" + e.Message); WindowWidthCss = 0; }
+            }
+            if (WindowWidthCss <= 0 || CapsuleCss.height <= 0) return false;
+            float k = VW / WindowWidthCss;
+            r = new Rect(CapsuleCss.x * k, CapsuleCss.y * k, CapsuleCss.width * k, CapsuleCss.height * k);
+            return true;
+        }
+
         static readonly Dictionary<string, Color> colorCache = new Dictionary<string, Color>();
         static readonly Dictionary<int, GUIStyle> styleCache = new Dictionary<int, GUIStyle>();
         public static Font CustomFont;
@@ -92,8 +115,8 @@ namespace LiuBeiRPG.Game
         /// <summary>现代风格面板：半透明深色圆角底 + 极淡的亮边（对话框、选项框用）。</summary>
         public static void Modern(Rect r, float alpha = 0.92f)
         {
-            RoundRect(new Rect(r.x - 1, r.y - 1, r.width + 2, r.height + 2), new Color(1, 1, 1, 0.12f));
-            RoundRect(r, new Color(0.07f, 0.08f, 0.1f, alpha));
+            // 皮影剪纸（Theme）：深绛紫底 + 墨色粗边 + 硬投影 + 内圈金线（对话框、选项框、菜单、商店共用）
+            Theme.Surface(r, new Color(0.23f, 0.08f, 0.17f, alpha), 0.75f);
         }
 
         /// <summary>方形卡片（战斗里的敌将）：Art/ui_card 九宫格，同样换墨色字。</summary>

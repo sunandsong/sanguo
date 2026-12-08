@@ -194,8 +194,7 @@ namespace LiuBeiRPG.Game
                 else
                 {
                     var back = new Rect(bxr - 64, row.y + 5, 60, 30);
-                    Gfx.RoundRect(back, Accent);
-                    Gfx.Text(back, "调回", 15, new Color(0.12f, 0.09f, 0.04f), TextAnchor.MiddleCenter, false, false);
+                    Theme.Button(back, "调回", 15, Theme.Accent, Theme.AccentInk, 0.5f);
                     if (Gfx.Clicked(back)) { TeamToggle(i); return; }
                     if (g.Def.Recruitable && ReleaseButton(new Rect(back.x - 70, row.y + 5, 62, 30))) { TeamRelease(i); return; }
                 }
@@ -204,11 +203,10 @@ namespace LiuBeiRPG.Game
             }
         }
 
-        /// <summary>队伍页「放生」按钮：暗红底，只给招降来的人画。</summary>
+        /// <summary>队伍页「放生」按钮：深酒红剪纸，只给招降来的人画。</summary>
         static bool ReleaseButton(Rect r)
         {
-            Gfx.RoundRect(r, new Color(0.75f, 0.25f, 0.2f, 0.55f));
-            Gfx.Text(r, "放生", 15, Color.white, TextAnchor.MiddleCenter, false, false);
+            Theme.Button(r, "放生", 15, Theme.Danger, Theme.DangerInk, 0.5f);   // 深酒红，和设置页「退出」同一类危险操作
             return Gfx.Clicked(r);
         }
 
@@ -217,9 +215,8 @@ namespace LiuBeiRPG.Game
         {
             var r = new Rect((Gfx.VW - w) * 0.5f, (Gfx.VH - h) * 0.5f, w, h);
             Gfx.Modern(r, 0.95f);
-            var back = new Rect(r.xMax - 112, r.y + 12, 96, 44);
-            Gfx.RoundRect(back, new Color(1, 1, 1, 0.1f));
-            Gfx.Text(back, "返回", 20, Color.white, TextAnchor.MiddleCenter);
+            var back = new Rect(r.xMax - 112, r.y + 14, 96, 42);
+            Theme.Button(back, "返回", 20, Theme.Plate, Theme.Ink, 0.6f);
             if (Gfx.Clicked(back)) CloseMenuPage();
             return r;
         }
@@ -266,8 +263,7 @@ namespace LiuBeiRPG.Game
             {
                 var br = new Rect(bx, by0 + i * (bh + gap), bw, bh);
                 bool sel = i == mainSel;
-                Gfx.RoundRect(br, sel ? Accent : new Color(1, 1, 1, 0.07f));
-                Gfx.Text(br, MenuItems[i], 24, sel ? new Color(0.12f, 0.09f, 0.04f) : Color.white, TextAnchor.MiddleCenter, false, !sel);
+                MenuChip(br, MenuItems[i], 24, sel, 0.07f, 0.8f);
                 if (Gfx.Clicked(br)) { MainPick(i); return; }
             }
         }
@@ -293,8 +289,7 @@ namespace LiuBeiRPG.Game
             {
                 var tr = new Rect(r.x + 16 + i * 96, r.y + 12, 88, 44);
                 bool sel = i == pageMember;
-                if (sel) Gfx.RoundRect(tr, Accent); else Gfx.RoundRect(tr, new Color(1, 1, 1, 0.08f));
-                Gfx.Text(tr, party.Members[i].Name, 20, sel ? new Color(0.12f, 0.09f, 0.04f) : Color.white, TextAnchor.MiddleCenter, false, !sel);
+                MenuChip(tr, party.Members[i].Name, 20, sel);
                 if (Gfx.Clicked(tr)) pageMember = i;
             }
 
@@ -304,8 +299,7 @@ namespace LiuBeiRPG.Game
             {
                 var tr = new Rect(bag.x + 16 + i * 104, bag.y, 96, 40);
                 bool sel = i == bagTab;
-                Gfx.RoundRect(tr, sel ? Accent : new Color(1, 1, 1, 0.08f));
-                Gfx.Text(tr, tabs[i], 20, sel ? new Color(0.12f, 0.09f, 0.04f) : Color.white, TextAnchor.MiddleCenter, false, !sel);
+                MenuChip(tr, tabs[i], 20, sel);
                 if (Gfx.Clicked(tr)) bagTab = i;
             }
             var content = new Rect(bag.x, bag.y + 52, bag.width, bag.height - 52);
@@ -518,8 +512,7 @@ namespace LiuBeiRPG.Game
                 if (Gfx.Clicked(drop)) { DiscardItem(); return; }
             }
             if (!canUse) return;
-            Gfx.RoundRect(use, Accent);
-            Gfx.Text(use, UseLabel(item), 20, new Color(0.12f, 0.09f, 0.04f), TextAnchor.MiddleCenter, false, false);
+            Theme.Button(use, UseLabel(item), 20, Theme.Accent, Theme.AccentInk, 0.7f);
             if (Gfx.Clicked(use)) UseItem();
         }
 
@@ -595,8 +588,7 @@ namespace LiuBeiRPG.Game
             Gfx.Text(new Rect(x0, y + 28, tw, 44), line2, 15, new Color(1, 1, 1, 0.75f), TextAnchor.UpperLeft, true);
             if (!usable) return;
             var use = new Rect(area.xMax - 16 - 180, y + 10, 180, 48);
-            Gfx.RoundRect(use, Accent);
-            Gfx.Text(use, cur.TargetsAll ? "使用（全队）" : "使用（" + who.Name + "）", 19, new Color(0.12f, 0.09f, 0.04f), TextAnchor.MiddleCenter, false, false);
+            Theme.Button(use, cur.TargetsAll ? "使用（全队）" : "使用（" + who.Name + "）", 19, Theme.Accent, Theme.AccentInk, 0.7f);
             if (Gfx.Clicked(use)) UseTactic(cur);
         }
 

@@ -48,12 +48,15 @@ namespace LiuBeiRPG.Game
             instance = this;
             DontDestroyOnLoad(gameObject);
             Application.targetFrameRate = 60;
+            LoadSettings();
             // 中文显示成方块时：把任意中文 TTF/OTF 字体命名为 ChineseFont 放进 Assets/LiuBeiRPG/Resources/
             if (chineseFont == null) chineseFont = Resources.Load<Font>("ChineseFont");
             SetupCamera();
             PuppetActor.TexLoader = p => Remote.Tex("Puppets/" + p);   // 人偶部件图：本地没有就从云上下
             Cloud.Pull(SaveKey);   // 云上更新的档拉下来
             foreach (var bgm in new[] { "bgm_title", "bgm_map", "bgm_battle" }) Remote.Audio("Audio/" + bgm);   // 背景音乐先在后台下（微信包里在云上）
+            // 首页的底图和标题字在云上：下好之前盖着加载页（和微信启动页同一张图），齐了再开始首页入场动画，免得先黑一下再冒出来
+            BeginSceneLoad(new List<string> { "Map/Art/title_bg", "Map/Art/title_logo" }, () => titleShownAt = -1);
         }
 
         void NewGame()
@@ -228,6 +231,7 @@ namespace LiuBeiRPG.Game
 
         void ProcessInputEvent(Event e)
         {
+            if (settingsOpen && e.isKey) { e.Use(); return; }
             InputKey key;
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.G) { showGrid = !showGrid; e.Use(); return; }
             // Delete / Backspace：队伍页放生选中的人，人物页物品栏扔掉选中的东西
@@ -338,7 +342,7 @@ namespace LiuBeiRPG.Game
             if (b.OnDone != null) b.OnDone();
         }
 
-        bool UiBusy { get { return currentDialogue != null || choice != null || menuPage != 0 || ChestPlaying || comicPages != null || loadOpen || SceneLoading; } }
+        bool UiBusy { get { return settingsOpen || currentDialogue != null || choice != null || menuPage != 0 || ChestPlaying || comicPages != null || loadOpen || SceneLoading; } }
 
         /// <summary>对话框贴在安全区域底部居中（最宽 900），横竖屏使用不同高度。</summary>
         static Rect DialogRect
@@ -354,7 +358,15 @@ namespace LiuBeiRPG.Game
             }
         }
 
-        static readonly Color Accent = new Color(0.96f, 0.76f, 0.32f);   // 名字牌、选中项的强调色
+        static readonly Color Accent = new Color(0.96f, 0.76f, 0.32f);   // 选中框、金色字的强调色（按钮底色见 Theme）
+
+        /// <summary>菜单里的页签 / 选项块：选中 = 朱红剪纸按钮 + 浅色字，没选中 = 淡色块 + 白字。k 是剪纸边的粗细比例。</summary>
+        static void MenuChip(Rect r, string label, int size, bool sel, float idleAlpha = 0.08f, float k = 0.6f)
+        {
+            if (sel) { Theme.Button(r, label, size, Theme.Accent, Theme.AccentInk, k); return; }
+            Gfx.RoundRect(r, new Color(1, 1, 1, idleAlpha));
+            Gfx.Text(r, label, size, Color.white, TextAnchor.MiddleCenter, false, true);
+        }
         const float CharsPerSecond = 45f;                                 // 打字机速度
 
         // 说话人 → 骨骼角色（半身像）。没列的（旁白、？？？、大汉、黄巾将领）不显示头像
@@ -421,8 +433,7 @@ namespace LiuBeiRPG.Game
             {
                 // 名字牌压在框的上边
                 var tag = new Rect(tx - 12 + slide, r.y - 16, 28 + line.Speaker.Length * 19, 32);
-                Gfx.RoundRect(tag, Accent);
-                Gfx.Text(tag, line.Speaker, 18, new Color(0.12f, 0.09f, 0.04f), TextAnchor.MiddleCenter, false, false);
+                Theme.Button(tag, line.Speaker, 18, Theme.Accent, Theme.AccentInk, 0.5f);   // 名字牌：朱红剪纸小牌
             }
             Gfx.Text(new Rect(tx, r.y + 30, r.xMax - tx - 48, r.height - 40), line.Text.Substring(0, shown), size,
                 new Color(0.95f, 0.95f, 0.95f), TextAnchor.UpperLeft, true);
@@ -530,6 +541,7 @@ namespace LiuBeiRPG.Game
                 case Mode.ChapterClear: DrawChapterClear(); break;
             }
 
+            if (settingsOpen) { DrawSettingsPanel(); return; }
             DrawMapTitle();
             DrawTouchUi();
             DrawMenuPage();
@@ -593,24 +605,16 @@ namespace LiuBeiRPG.Game
                 float a = Mathf.Clamp01((t - 0.5f - i * 0.12f) / 0.4f);
                 if (a <= 0) continue;
                 bool enabled = i != 1 || hasSave, sel = i == titleSel;
-                // Q 版扁平胶囊：深色粗描边 + 实心投影 + 底下一道深色“唇边”，和标题字一个画风
-                float bw = 230, bh = 56, slide = (1 - a) * 30;
+                // 皮影剪纸（Theme）：新游戏用朱红主按钮，其余绛红；左侧金菱形。没存档时读档变灰
+                float bw = 246, bh = 56, slide = (1 - a) * 30;
                 float lift = sel ? 3 + Mathf.Abs(Mathf.Sin(Time.time * 4)) * 3 : 0;   // 选中的一蹦一蹦
                 var r = new Rect((Gfx.VW - bw) * 0.5f, oy + 335 + i * 78 + slide - lift, bw, bh);
                 if (!Gfx.Portrait && i > 0) { r.x = Gfx.VW * 0.5f + (i == 1 ? -bw - 12 : 12); r.y = oy + 335 + 78 + slide - lift; }   // 横屏高度不够竖排三个：读档、关于我们并排放第二行
-                var ink = new Color(0.13f, 0.1f, 0.28f, a);
-                Color top, lip, tc;
-                if (!enabled) { top = new Color(0.84f, 0.82f, 0.88f, a); lip = new Color(0.68f, 0.66f, 0.75f, a); tc = new Color(0.52f, 0.5f, 0.6f, a); }
-                else if (i == 0) { top = new Color(1f, 0.83f, 0.25f, a); lip = new Color(1f, 0.58f, 0.12f, a); tc = ink; }   // 只有第一项是黄的，其余同色；选中靠一蹦一蹦区分
-                else { top = new Color(1f, 0.97f, 0.9f, a); lip = new Color(0.9f, 0.82f, 0.72f, a); tc = ink; }
+                var old = GUI.color;
+                GUI.color = new Color(1, 1, 1, a);
+                Theme.Button(r, items[i], 25, i == 0 ? Theme.Accent : Theme.Plate, i == 0 ? Theme.AccentInk : Theme.Ink, 1f, false, !enabled, true);
+                GUI.color = old;
                 var o = new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8);
-                Gfx.Pill(new Rect(o.x, o.y + 5 + lift, o.width, o.height), new Color(0.1f, 0.07f, 0.2f, 0.45f * a));   // 投影，蹦起来时离得远
-                Gfx.Pill(o, ink);
-                Gfx.Pill(r, lip);
-                Gfx.Pill(new Rect(r.x + 3, r.y + 2, r.width - 6, r.height - 9), top);
-                Gfx.Pill(new Rect(r.x + 20, r.y + 8, 24, 8), new Color(1, 1, 1, 0.85f * a));   // 左上角的小高光
-                Gfx.Pill(new Rect(r.x + 48, r.y + 8, 8, 8), new Color(1, 1, 1, 0.85f * a));
-                Gfx.Text(new Rect(r.x, r.y - 3, r.width, r.height), items[i], 28, tc, TextAnchor.MiddleCenter, false, false);
                 if (a >= 1 && enabled && choice == null && Gfx.Clicked(o)) { titleSel = i; TitlePick(i); }   // 选档框开着时别点穿
             }
             float ha = Mathf.Clamp01((t - 1.2f) / 0.5f) * 0.75f;
