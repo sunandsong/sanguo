@@ -5,7 +5,7 @@
 最后按记录重写 Resources/RemoteFiles.txt（云上全部文件清单，打进包里）。删掉的源文件只从清单去掉，云上不删。
 用法：python3 upload_art.py            需要先 tcb login
       python3 upload_art.py --dry-run  只列出要传的，不传"""
-import sys, json, hashlib, pathlib, shutil, subprocess, tempfile
+import sys, json, hashlib, pathlib, shutil, subprocess, tempfile, threading, concurrent.futures
 
 ENV = 'renshengqingdan-d9fc03opf3bac6ba'
 TOOLS = pathlib.Path(__file__).resolve().parent
@@ -58,6 +58,7 @@ try:
         subprocess.run([sys.executable, str(TOOLS / 'bleed_alpha.py'), str(stage)], check=True)   # 透明区扩色，免得缩小出黑边
         subprocess.run([sys.executable, str(TOOLS / 'compress_art.py'), str(stage), str(stage / '_list.txt')], check=True)
     failed = []
+    jobs = []   # (源相对路径, 云上路径)
     for rel in changed:
         if rel.startswith('Audio/'):
             remote = str(pathlib.PurePosixPath(rel).with_suffix('.mp3'))
@@ -69,11 +70,28 @@ try:
             p = pathlib.PurePosixPath(rel)
             cands = [p, p.with_suffix('.jpg'), p.with_name(p.stem + '@h' + p.suffix), p.with_name(p.stem + '@h.jpg')]
             remote = next(str(c) for c in cands if (stage / str(c)).exists())
-        if upload(stage / remote, remote):
-            record[rel] = [md5(src[rel]), remote] + ([] if rel.startswith('Audio/') else [PROC])
-            print('已上传', remote)
-        else:
-            failed.append(remote)
+        jobs.append((rel, remote))
+
+    # 8 个同时传（一个一个传时每张都要等 tcb 建连、校验，几百张要大半小时）；每传完 20 个存一次记录，中途停了下次不用全部重来
+    lock = threading.Lock()
+    done = 0
+
+    def one(job):
+        global done
+        rel, remote = job
+        ok = upload(stage / remote, remote)
+        with lock:
+            if ok:
+                record[rel] = [md5(src[rel]), remote] + ([] if rel.startswith('Audio/') else [PROC])
+                done += 1
+                print(f'已上传 {done}/{len(jobs)}', remote, flush=True)
+                if done % 20 == 0:
+                    RECORD.write_text(json.dumps(record, ensure_ascii=False, indent=0, sort_keys=True))
+            else:
+                failed.append(remote)
+
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        list(pool.map(one, jobs))
 finally:
     shutil.rmtree(stage, ignore_errors=True)
 
