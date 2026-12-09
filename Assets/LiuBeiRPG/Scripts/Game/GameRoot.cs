@@ -619,7 +619,7 @@ namespace LiuBeiRPG.Game
                 if (a >= 1 && enabled && choice == null && Gfx.Clicked(o)) { titleSel = i; TitlePick(i); }   // 选档框开着时别点穿
             }
             float ha = Mathf.Clamp01((t - 1.2f) / 0.5f) * 0.75f;
-            Gfx.Text(new Rect(0, Gfx.VH - 36, Gfx.VW, 24), "泉都发科技有限公司", 15, new Color(1, 1, 1, ha), TextAnchor.MiddleCenter);
+            Gfx.Text(new Rect(0, Gfx.VH - 36, Gfx.VW, 24), "泉都发科技有限公司  v" + Application.version, 15, new Color(1, 1, 1, ha), TextAnchor.MiddleCenter);
         }
 
         int titleSel;

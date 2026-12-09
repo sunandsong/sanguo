@@ -24,6 +24,8 @@ public static class WxBuild
         // 界面用 IMGUI，内置 GUISkin 是 MonoBehaviour 资源，要 MonoScript（类 ID 115）；剥引擎代码会把它剥掉，
         // 运行时刷「Could not produce class with ID 115」「Copied style is null」，所以关掉
         PlayerSettings.stripEngineCode = false;
+        // 版本号只在 Tools/wx/version.txt 写一处：首页、关于我们显示它（Application.version），上传微信也用它
+        PlayerSettings.bundleVersion = System.IO.File.ReadAllText(System.IO.Path.Combine(Application.dataPath, "../../../Tools/wx/version.txt")).Trim();
         EditorUtility.SetDirty(c);
         AssetDatabase.SaveAssets();
         var r = WXConvertCore.DoExport();
