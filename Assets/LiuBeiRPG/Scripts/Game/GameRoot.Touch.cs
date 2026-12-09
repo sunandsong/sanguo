@@ -11,8 +11,9 @@ namespace LiuBeiRPG.Game
     /// </summary>
     public partial class GameRoot
     {
-        const float JoyR = 70f, KnobR = 30f, DeadZone = 18f;
-        const float BtnR = 50f;
+        const float TouchK = 1.5f;   // 摇杆、按钮整体放大倍数
+        const float JoyR = 70f * TouchK, KnobR = 30f * TouchK, DeadZone = 18f * TouchK;
+        const float BtnR = 50f * TouchK;
 
         int joyFinger = -1;
         Vector2 joyBase, joyKnob;
@@ -75,6 +76,7 @@ namespace LiuBeiRPG.Game
                     if ((p - BtnPos).magnitude < BtnR + 14)
                     {
                         holding = true; pressBtn = t.fingerId;
+                        Gfx.EatPress();   // 按下就开了菜单 / 对话：这根手指松开时别点到新冒出来的按钮
                         if (btnTalk)
                         {
                             // 人在侧面或背后：先转过去面向他，再走「确定」那条路（Investigate）
@@ -92,9 +94,12 @@ namespace LiuBeiRPG.Game
                     if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) { ReleaseJoy(); continue; }
                     var d = Vector2.ClampMagnitude(p - joyBase, JoyR);
                     joyKnob = joyBase + d;
-                    // 只走四方向：取偏得多的那根轴
-                    InputKey? k = d.magnitude < DeadZone ? (InputKey?)null
-                        : Mathf.Abs(d.x) > Mathf.Abs(d.y) ? (d.x > 0 ? InputKey.Right : InputKey.Left)
+                    // 只走四方向：取偏得多的那根轴。加回差：已经在走时往回拉一点不停、斜着推不在两根轴之间来回跳（跳一次就顿一下）
+                    bool walking = joyKey != null, wasH = joyKey == InputKey.Left || joyKey == InputKey.Right;
+                    float ax = Mathf.Abs(d.x), ay = Mathf.Abs(d.y);
+                    bool horiz = !walking ? ax > ay : wasH ? ax * 1.4f > ay : ax > ay * 1.4f;
+                    InputKey? k = d.magnitude < (walking ? DeadZone * 0.6f : DeadZone) ? (InputKey?)null
+                        : horiz ? (d.x > 0 ? InputKey.Right : InputKey.Left)
                         : (d.y > 0 ? InputKey.Down : InputKey.Up);
                     if (k == joyKey) continue;
                     if (joyKey != null) held.Remove(joyKey.Value);
@@ -134,19 +139,20 @@ namespace LiuBeiRPG.Game
             // 摇杆（Q 萌糖果胶囊）：半透明蓝色软糖圆盘 + 内圈细白环，摇杆头是天蓝软糖圆钮
             bool on = joyFinger >= 0;
             var c = on ? joyBase : JoyHome;
-            Theme.Circle(c, JoyR, Theme.Stick);
-            RingAt(c, JoyR - 19, 2, new Color(1, 1, 1, 0.6f), Color.clear);
-            Theme.Circle(on ? joyKnob : c, KnobR, Theme.Plate);
+            Theme.Circle(c, JoyR, Theme.Stick, TouchK);
+            RingAt(c, JoyR - 19 * TouchK, 2 * TouchK, new Color(1, 1, 1, 0.6f), Color.clear);
+            Theme.Circle(on ? joyKnob : c, KnobR, Theme.Plate, TouchK);
 
             // 情境按钮：身边有人 = 橙黄「对话」（刚变过来时金色光环扩散一次），否则天蓝「菜单」
             bool pressed = pressBtn >= 0;
             var fill = btnTalk ? Theme.Accent : Theme.Plate;
             var ink = btnTalk ? Theme.AccentInk : Theme.Ink;
             float pulse = Mathf.Clamp01((Time.unscaledTime - talkSince) / 0.75f);
-            if (btnTalk && pulse < 1f) RingAt(BtnPos, BtnR * Mathf.Lerp(0.93f, 1.65f, pulse), 4, Theme.Fade(Theme.Flare, 1 - pulse), Color.clear);
-            var bc = Theme.Circle(BtnPos, BtnR, fill, 1f, pressed);
-            Theme.Icon(btnTalk ? "chat" : "menu", new Rect(bc.x - 16, bc.y - 30, 32, 32), ink, Theme.CandyOf(fill).Face, Theme.EdgeOf(fill));
-            Theme.Outlined(new Rect(bc.x - BtnR, bc.y + 4, BtnR * 2, 24), btnTalk ? "对话" : "菜单", 20, ink, Theme.EdgeOf(fill));
+            if (btnTalk && pulse < 1f) RingAt(BtnPos, BtnR * Mathf.Lerp(0.93f, 1.65f, pulse), 4 * TouchK, Theme.Fade(Theme.Flare, 1 - pulse), Color.clear);
+            var bc = Theme.Circle(BtnPos, BtnR, fill, TouchK, pressed);
+            const float k = TouchK;
+            Theme.Icon(btnTalk ? "chat" : "menu", new Rect(bc.x - 16 * k, bc.y - 30 * k, 32 * k, 32 * k), ink, Theme.CandyOf(fill).Face, Theme.EdgeOf(fill));
+            Theme.Outlined(new Rect(bc.x - BtnR, bc.y + 4 * k, BtnR * 2, 24 * k), btnTalk ? "对话" : "菜单", Mathf.RoundToInt(20 * k), ink, Theme.EdgeOf(fill));
             GUI.color = old;
         }
 

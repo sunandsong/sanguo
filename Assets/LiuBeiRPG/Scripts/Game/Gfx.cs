@@ -79,6 +79,7 @@ namespace LiuBeiRPG.Game
 
         public static void Rect(Rect r, Color c)
         {
+            r = P(r);
             var old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, Texture2D.whiteTexture);
@@ -93,7 +94,7 @@ namespace LiuBeiRPG.Game
 
         public static void Image(Rect r, Texture2D tex)
         {
-            if (tex != null) GUI.DrawTexture(r, tex, ScaleMode.StretchToFill, true);   // 云上的图没下完时是 null
+            if (tex != null) GUI.DrawTexture(P(r), tex, ScaleMode.StretchToFill, true);   // 云上的图没下完时是 null
         }
 
         public static void Frame(Rect r, Color c, float t = 2f)
@@ -194,7 +195,7 @@ namespace LiuBeiRPG.Game
             }
             var old = GUI.color;
             GUI.color = c;
-            roundStyle.Draw(r, false, false, false, false);
+            roundStyle.Draw(P(r), false, false, false, false);
             GUI.color = old;
         }
 
@@ -230,6 +231,7 @@ namespace LiuBeiRPG.Game
 
         public static void Text(Rect r, string text, int size, Color c, TextAnchor anchor = TextAnchor.UpperLeft, bool wrap = false, bool shadow = true)
         {
+            r = P(r);
             var st = Style(size, anchor, wrap);
             if (Paper) { c = Ink(c); shadow = false; }
             if (shadow)
@@ -268,6 +270,7 @@ namespace LiuBeiRPG.Game
         {
             if (string.IsNullOrEmpty(text) || Event.current.type != EventType.Repaint) return;
             size = Mathf.RoundToInt(size * 1.15f);
+            r = P(r);
             var st = BrushStyle(size, anchor);
             float d = Mathf.Max(1.5f, size * 0.09f);
             // 投影：往下错开，叠两层越外越淡
@@ -318,8 +321,6 @@ namespace LiuBeiRPG.Game
             Paper = paper;
         }
 
-        /// <summary>检测在某个区域内的鼠标点击（已考虑缩放矩阵）。点中了响 sfx（null = 不响，调用方自己放）。</summary>
-        /// <summary>为 true 时 Clicked 一律不认（菜单上叠着对话框时，点击只给对话框）。</summary>
         static readonly Dictionary<int, GUIStyle> pillStyles = new Dictionary<int, GUIStyle>();
 
         /// <summary>胶囊 / 圆形：半径 = 短边一半，按半径生成九宫格贴图并缓存（Q 版按钮用）。</summary>
@@ -346,38 +347,111 @@ namespace LiuBeiRPG.Game
             }
             var old = GUI.color;
             GUI.color = c;
-            st.Draw(r, false, false, false, false);
+            st.Draw(P(r), false, false, false, false);
             GUI.color = old;
         }
 
+        /// <summary>为 true 时 Clicked 一律不认（菜单上叠着对话框时，点击只给对话框）。</summary>
         public static bool BlockClicks;
-        static int tapFrame = -1;
-        static bool tapLeft;
-        static Vector2 tapScreen;
 
+        // ---------------- 点击与按压 ----------------
+        // 不用 IMGUI 的点击事件（微信小游戏里收不到触摸）：直接读 Input。每帧刷新一次指针状态。
+        // 松手才算点：按下和松手都落在同一个框里才触发，按着时这个框画成「按下去」，滑出去再松手 = 取消。
+        static int ptrFrame = -1, ptrFinger = -1, eatFrame = -1;
+        static bool ptrDown, ptrUp, ptrEaten, tapUsed;
+        static Vector2 ptrStart, ptrNow;   // 屏幕坐标（左下原点）
+        static Rect heldRect;              // 这一帧按着的按钮（Layout 里由第一个命中的 Clicked 认领，Repaint 时画成按下）
+        static int heldFrame = -1, handledFrame = -1;
+        const int MouseFinger = 99;
+
+        static void Poll()
+        {
+            if (ptrFrame == Time.frameCount) return;
+            ptrFrame = Time.frameCount;
+            ptrUp = false; tapUsed = false;
+            if (Input.touchCount > 0)
+            {
+                bool found = false;
+                for (int i = 0; i < Input.touchCount && ptrDown; i++)
+                {
+                    var t = Input.GetTouch(i);
+                    if (t.fingerId != ptrFinger) continue;
+                    found = true;
+                    ptrNow = t.position;
+                    if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) { ptrDown = false; ptrUp = t.phase == TouchPhase.Ended; }
+                }
+                if (ptrDown && !found) ptrDown = false;   // 手指丢了：不算点
+                if (!ptrDown && !ptrUp)
+                    for (int i = 0; i < Input.touchCount; i++)
+                    {
+                        var t = Input.GetTouch(i);
+                        if (t.phase == TouchPhase.Began) { Begin(t.fingerId, t.position); break; }
+                    }
+            }
+            else
+            {
+                if (ptrDown && ptrFinger != MouseFinger) ptrDown = false;   // 触摸的结束帧没看到
+                if (Input.GetMouseButtonDown(0)) Begin(MouseFinger, Input.mousePosition);
+                if (ptrDown && ptrFinger == MouseFinger)
+                {
+                    ptrNow = Input.mousePosition;
+                    if (Input.GetMouseButtonUp(0) || !Input.GetMouseButton(0)) { ptrDown = false; ptrUp = true; }
+                }
+            }
+        }
+
+        static void Begin(int finger, Vector2 pos)
+        {
+            ptrDown = true; ptrFinger = finger; ptrStart = ptrNow = pos;
+            ptrEaten = eatFrame == Time.frameCount;
+        }
+
+        /// <summary>这一下按压已经被别处用掉了（比如地图上的「菜单」钮按下就开菜单）：松手时别再点到新冒出来的按钮。</summary>
+        public static void EatPress() { eatFrame = Time.frameCount; ptrEaten = true; }
+
+        static Vector2 GuiPoint(Vector2 screen) { return GUIUtility.ScreenToGUIPoint(new Vector2(screen.x, Screen.height - screen.y)); }
+
+        /// <summary>
+        /// 检测在某个区域内的点击（已考虑缩放矩阵），松手时触发。点中了响 sfx（null = 不响，调用方自己放）。
+        /// 每帧只算给第一个命中的框；sfx 为 null 的（整屏点击、吃空白）和很大的框不画按下效果。
+        /// </summary>
         public static bool Clicked(Rect r, string sfx = "ui_tap")
         {
             if (BlockClicks) return false;
-            var e = Event.current;
-            // 不用 IMGUI 的点击事件（微信小游戏里收不到触摸）：直接读 Input 这一帧按下的手指 / 鼠标，每帧只算给第一个点中的按钮
-            if (e.type != EventType.Layout) return false;
-            if (tapFrame != Time.frameCount)
+            if (Event.current.type != EventType.Layout) return false;
+            Poll();
+            if (ptrEaten || tapUsed || (!ptrDown && !ptrUp)) return false;
+            if (!r.Contains(GuiPoint(ptrStart)) || !r.Contains(GuiPoint(ptrNow))) return false;
+            tapUsed = true;   // 这一帧被这个框认领了，后面的框（包住它的整行、整屏）不再响应
+            if (ptrDown)
             {
-                tapFrame = Time.frameCount;
-                tapLeft = false;
-                for (int i = 0; i < Input.touchCount; i++)
-                {
-                    var t = Input.GetTouch(i);
-                    if (t.phase == TouchPhase.Began) { tapLeft = true; tapScreen = t.position; break; }
-                }
-                if (!tapLeft && Input.GetMouseButtonDown(0)) { tapLeft = true; tapScreen = Input.mousePosition; }
-                // ponytail: 临时日志，查微信里点不动；点得动了就删
-                if (tapLeft) Debug.Log("[tap] " + tapScreen + " screen " + Screen.width + "x" + Screen.height + " touches " + Input.touchCount);
+                if (sfx != null && r.height <= 130 && r.width * r.height < VW * VH * 0.2f) { heldRect = r; heldFrame = Time.frameCount; }
+                return false;
             }
-            if (!tapLeft || !r.Contains(GUIUtility.ScreenToGUIPoint(new Vector2(tapScreen.x, Screen.height - tapScreen.y)))) return false;
-            tapLeft = false;
             if (sfx != null) Sfx.Play(sfx);
             return true;
+        }
+
+        /// <summary>Repaint 时：r（按钮的样子）正被按着吗。软糖按钮自己画下沉，调用后这一帧不再整体缩放。</summary>
+        public static bool Held(Rect r)
+        {
+            if (Event.current.type != EventType.Repaint || heldFrame != Time.frameCount || handledFrame == Time.frameCount || !Inside(r, heldRect)) return false;
+            handledFrame = Time.frameCount;
+            return true;
+        }
+
+        static bool Inside(Rect r, Rect h) { const float m = 3; return r.xMin >= h.xMin - m && r.xMax <= h.xMax + m && r.yMin >= h.yMin - m && r.yMax <= h.yMax + m; }
+
+        /// <summary>
+        /// 通用按下效果：画在被按住的按钮框里的东西，往中心缩 5%、下沉 2。所有画图基础函数（Rect / RoundRect / Text / Pill / Shape…）都过一遍，
+        /// 这样各页自己拼的按钮不用一个个改。软糖按钮（Theme.Surface）自己处理下沉，处理过就不再叠加。
+        /// </summary>
+        public static Rect P(Rect r)
+        {
+            if (heldFrame != Time.frameCount || handledFrame == Time.frameCount || Event.current.type != EventType.Repaint || !Inside(r, heldRect)) return r;
+            const float s = 0.95f;
+            var c = heldRect.center;
+            return new Rect(c.x + (r.x - c.x) * s, c.y + (r.y - c.y) * s + 2, r.width * s, r.height * s);
         }
     }
 }

@@ -25,6 +25,7 @@ namespace LiuBeiRPG.Game
         public static void Begin(Rect? cameraView = null)
         {
             z = 50f;
+            batchMeshUsed = 0;
             cull = cameraView.HasValue;
             if (cull) view = cameraView.Value;
         }
@@ -52,7 +53,11 @@ namespace LiuBeiRPG.Game
         static Material addMat, mulMat;
 
         /// <summary>叠加光：灯笼、篝火的光晕，夜里压暗之后再画，才亮得起来。</summary>
-        public static void Glow(Texture tex, Rect r, Color c) { DrawBlend(tex, r, c, ref addMat, 0, UnityEngine.Rendering.BlendMode.SrcAlpha, UnityEngine.Rendering.BlendMode.One); }
+        public static void Glow(Texture tex, Rect r, Color c)
+        {
+            if (batching && batchAdd && tex == batchTex) { AddBatch(Matrix4x4.TRS(new Vector3(r.x, -r.yMax, 0), Quaternion.identity, new Vector3(r.width, r.height, 1)), c, new Vector4(1, 1, 0, 0)); return; }
+            DrawBlend(tex, r, c, ref addMat, 0, UnityEngine.Rendering.BlendMode.SrcAlpha, UnityEngine.Rendering.BlendMode.One);
+        }
 
         /// <summary>正片叠底：整块乘一个颜色（天色、夜色、雨天）。</summary>
         public static void Tint(Rect r, Color c) { DrawBlend(Texture2D.whiteTexture, r, c, ref mulMat, 1, UnityEngine.Rendering.BlendMode.DstColor, UnityEngine.Rendering.BlendMode.Zero); }
@@ -105,7 +110,78 @@ namespace LiuBeiRPG.Game
             var m = Matrix4x4.TRS(center, Quaternion.Euler(0, 0, angle), new Vector3(size.x, size.y, 1))
                     * Matrix4x4.Translate(new Vector3(-0.5f, -0.5f, 0));
             var u = uv ?? new Rect(0, 0, 1, 1);
-            Draw(tex, m, c, 0, new Vector4(u.width, u.height, u.x, u.y));
+            var st = new Vector4(u.width, u.height, u.x, u.y);
+            if (batching && !batchAdd && tex == batchTex) { AddBatch(m, c, st); return; }
+            Draw(tex, m, c, 0, st);
+        }
+
+        // ---------------- 合批 ----------------
+        // 雨、花瓣、落叶、扬尘、灯光：一帧几百片，原来一片一个 draw call，手机上主要卡在这。
+        // BeginBatch 之后同一张贴图的 Sprite（普通透明）或 Glow（additive = true）不立即画，攒成一个网格，EndBatch 一次画完。
+        // 整批共用一个前后层次（EndBatch 时的 z），只用于互相不分前后的飘落物、光点。
+
+        static bool batching, batchAdd;
+        static Texture batchTex;
+        static readonly List<Vector3> bVerts = new List<Vector3>();
+        static readonly List<Vector2> bUvs = new List<Vector2>();
+        static readonly List<Color> bCols = new List<Color>();
+        static readonly List<int> bTris = new List<int>();
+        static readonly List<Mesh> batchMeshes = new List<Mesh>();   // Graphics.DrawMesh 到渲染时才读网格：同一帧每批用各自的网格
+        static int batchMeshUsed;
+        static Material batchMat, batchAddMat;
+        static readonly MaterialPropertyBlock batchMpb = new MaterialPropertyBlock();
+
+        public static void BeginBatch(Texture tex, bool additive = false)
+        {
+            if (batching) EndBatch();
+            batching = tex != null; batchTex = tex; batchAdd = additive;
+            bVerts.Clear(); bUvs.Clear(); bCols.Clear(); bTris.Clear();
+        }
+
+        static void AddBatch(Matrix4x4 m, Color c, Vector4 uvST)
+        {
+            if (Offscreen(m)) return;
+            int n = bVerts.Count;
+            if (n >= 65000) return;
+            bVerts.Add(m.MultiplyPoint3x4(new Vector3(0, 0))); bUvs.Add(new Vector2(uvST.z, uvST.w));
+            bVerts.Add(m.MultiplyPoint3x4(new Vector3(1, 0))); bUvs.Add(new Vector2(uvST.z + uvST.x, uvST.w));
+            bVerts.Add(m.MultiplyPoint3x4(new Vector3(1, 1))); bUvs.Add(new Vector2(uvST.z + uvST.x, uvST.w + uvST.y));
+            bVerts.Add(m.MultiplyPoint3x4(new Vector3(0, 1))); bUvs.Add(new Vector2(uvST.z, uvST.w + uvST.y));
+            for (int i = 0; i < 4; i++) bCols.Add(c);
+            bTris.Add(n); bTris.Add(n + 2); bTris.Add(n + 1);
+            bTris.Add(n); bTris.Add(n + 3); bTris.Add(n + 2);
+        }
+
+        public static void EndBatch()
+        {
+            if (!batching) return;
+            batching = false;
+            if (bVerts.Count == 0) return;
+            if (batchMeshUsed >= batchMeshes.Count)
+            {
+                var nm = new Mesh { hideFlags = HideFlags.HideAndDontSave };
+                nm.MarkDynamic();
+                batchMeshes.Add(nm);
+            }
+            var mesh = batchMeshes[batchMeshUsed++];
+            mesh.Clear();
+            mesh.SetVertices(bVerts);
+            mesh.SetUVs(0, bUvs);
+            mesh.SetColors(bCols);
+            mesh.SetTriangles(bTris, 0, false);
+            mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 10000f);
+            var m = batchAdd ? batchAddMat : batchMat;
+            if (m == null)
+            {
+                m = new Material(Resources.Load<Shader>("Shaders/WorldBatch")) { hideFlags = HideFlags.HideAndDontSave };
+                m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                m.SetFloat("_DstBlend", (float)(batchAdd ? UnityEngine.Rendering.BlendMode.One : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
+                if (batchAdd) batchAddMat = m; else batchMat = m;
+            }
+            batchMpb.Clear();
+            batchMpb.SetTexture("_MainTex", batchTex);
+            Graphics.DrawMesh(mesh, Matrix4x4.Translate(new Vector3(0, 0, z)), m, 0, null, 0, batchMpb);
+            z -= 0.001f;
         }
 
         /// <summary>骨骼角色：foot = 脚底中点（世界坐标），s = 原图 1 像素多少格。</summary>
@@ -134,7 +210,7 @@ namespace LiuBeiRPG.Game
             foreach (var d in draws)
             {
                 var tex = PuppetTex(d.tex);
-                float w = tex.width, h = tex.height;
+                float px = Remote.PixelScale(tex), w = tex.width * px, h = tex.height * px;   // 云上的图缩过一半：按原图尺寸摆
                 // 单位方块 (qx,qy) → 部件像素 (qx·w, (1-qy)·h) → 角色空间 (a·u + c·v + tx, b·u + d·v + ty) → 世界
                 var m = Matrix4x4.identity;
                 m.m00 = s * d.a * w; m.m01 = -s * d.c * h; m.m03 = foot.x + s * (d.c * h + d.tx);

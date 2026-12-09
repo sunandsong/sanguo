@@ -31,11 +31,22 @@ namespace LiuBeiRPG.Game
                     foreach (var line in list.text.Split('\n'))
                     {
                         int dot = line.LastIndexOf('.');
-                        if (dot > 0) files[line.Substring(0, dot)] = line.Substring(dot).Trim();
+                        if (dot <= 0) continue;
+                        string key = line.Substring(0, dot), ext = line.Substring(dot).Trim();
+                        // 「xxx@h.jpg」= 上传时缩成了一半（见 Tools/compress_art.py）：路径还是 xxx，请求时带上 @h，画的时候按原尺寸算
+                        if (key.EndsWith(HalfMark, System.StringComparison.Ordinal)) { key = key.Substring(0, key.Length - HalfMark.Length); ext = HalfMark + ext; half.Add(key); }
+                        files[key] = ext;
                     }
                 return files;
             }
         }
+
+        const string HalfMark = "@h";
+        static readonly HashSet<string> half = new HashSet<string>();          // 云上缩过一半的路径
+        static readonly HashSet<Texture> halfTex = new HashSet<Texture>();     // 解码出来的这些图
+
+        /// <summary>这张图 1 像素顶原图几像素：云上缩过一半的是 2，其余 1。按像素摆位置的（人偶部件）要乘上它。</summary>
+        public static float PixelScale(Texture t) { return t != null && halfTex.Contains(t) ? 2f : 1f; }
 
         /// <summary>path 是 Resources 下的相对路径，不带扩展名，如 "Map/Art/title_bg"、"Puppets/liubei/front/head"。</summary>
         public static Texture2D Tex(string path)
@@ -221,7 +232,7 @@ namespace LiuBeiRPG.Game
             foreach (var p in drop)
             {
                 Texture2D t;
-                if (cache.TryGetValue(p, out t) && t != null) Object.Destroy(t);
+                if (cache.TryGetValue(p, out t) && t != null) { halfTex.Remove(t); Object.Destroy(t); }
                 cache.Remove(p);
                 decoded.Remove(p);
             }
@@ -236,6 +247,7 @@ namespace LiuBeiRPG.Game
             t.LoadImage(bytes, true);   // png、jpg 都认；不留 CPU 副本，省内存
             t.filterMode = pixel ? FilterMode.Point : FilterMode.Bilinear;
             t.wrapMode = TextureWrapMode.Clamp;
+            if (half.Contains(path)) halfTex.Add(t);
             return t;
         }
     }

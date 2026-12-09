@@ -29,4 +29,13 @@ t = ns.read_text()
 t = re.sub(r"showSuggestModal: true", "showSuggestModal: false", t)
 assert "showSuggestModal: false" in t, 'unity-namespace.js 格式变了，改这里'
 ns.write_text(t)
-print('加载页已替换')
+# 手机上画布分辨率封顶：原来按屏幕 devicePixelRatio（iPhone 常是 3）画，像素是 1.5 倍时的 4 倍，填充率是最卡的地方。糊一点换流畅
+MAX_DPR = 1
+cv = mg / 'check-version.js'
+t = cv.read_text()
+cap = f"if (!isPc && window.devicePixelRatio > {MAX_DPR}) window.devicePixelRatio = {MAX_DPR};   // patch_minigame.py：画布分辨率封顶\n"
+if 'patch_minigame.py：画布分辨率封顶' not in t:
+    t = t.replace('export default () =>', cap + 'export default () =>', 1)
+assert cap in t, 'check-version.js 格式变了，改这里'
+cv.write_text(t)
+print('加载页已替换，画布分辨率封顶', MAX_DPR)

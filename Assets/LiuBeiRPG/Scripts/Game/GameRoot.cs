@@ -53,6 +53,7 @@ namespace LiuBeiRPG.Game
             if (chineseFont == null) chineseFont = Resources.Load<Font>("ChineseFont");
             SetupCamera();
             PuppetActor.TexLoader = p => Remote.Tex("Puppets/" + p);   // 人偶部件图：本地没有就从云上下
+            PuppetActor.TexPixelScale = Remote.PixelScale;               // 云上的部件图缩过一半，画头像时按原尺寸摆
             Cloud.Pull(SaveKey);   // 云上更新的档拉下来
             foreach (var bgm in new[] { "bgm_title", "bgm_map", "bgm_battle" }) Remote.Audio("Audio/" + bgm);   // 背景音乐先在后台下（微信包里在云上）
             // 首页的底图和标题字在云上：下好之前盖着加载页（和微信启动页同一张图），齐了再开始首页入场动画，免得先黑一下再冒出来
@@ -606,13 +607,13 @@ namespace LiuBeiRPG.Game
                 if (a <= 0) continue;
                 bool enabled = i != 1 || hasSave, sel = i == titleSel;
                 // 皮影剪纸（Theme）：新游戏用朱红主按钮，其余绛红；左侧金菱形。没存档时读档变灰
-                float bw = 246, bh = 56, slide = (1 - a) * 30;
+                float bw = 290, bh = 66, step = 88, slide = (1 - a) * 30;
                 float lift = sel ? 3 + Mathf.Abs(Mathf.Sin(Time.time * 4)) * 3 : 0;   // 选中的一蹦一蹦
-                var r = new Rect((Gfx.VW - bw) * 0.5f, oy + 335 + i * 78 + slide - lift, bw, bh);
-                if (!Gfx.Portrait && i > 0) { r.x = Gfx.VW * 0.5f + (i == 1 ? -bw - 12 : 12); r.y = oy + 335 + 78 + slide - lift; }   // 横屏高度不够竖排三个：读档、关于我们并排放第二行
+                var r = new Rect((Gfx.VW - bw) * 0.5f, oy + 330 + i * step + slide - lift, bw, bh);
+                if (!Gfx.Portrait && i > 0) { r.x = Gfx.VW * 0.5f + (i == 1 ? -bw - 12 : 12); r.y = oy + 330 + step + slide - lift; }   // 横屏高度不够竖排三个：读档、关于我们并排放第二行
                 var old = GUI.color;
                 GUI.color = new Color(1, 1, 1, a);
-                Theme.Button(r, items[i], 25, i == 0 ? Theme.Accent : Theme.Plate, i == 0 ? Theme.AccentInk : Theme.Ink, 1f, false, !enabled, i == 0);
+                Theme.Button(r, items[i], 29, i == 0 ? Theme.Accent : Theme.Plate, i == 0 ? Theme.AccentInk : Theme.Ink, 1f, false, !enabled, i == 0);
                 GUI.color = old;
                 var o = new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8);
                 if (a >= 1 && enabled && choice == null && Gfx.Clicked(o)) { titleSel = i; TitlePick(i); }   // 选档框开着时别点穿

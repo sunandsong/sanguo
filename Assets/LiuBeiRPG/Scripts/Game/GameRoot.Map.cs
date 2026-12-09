@@ -82,8 +82,7 @@ namespace LiuBeiRPG.Game
             {
                 // 上一格还没滑完不许插队：摇杆斜着推时轴会来回跳，每跳一次都立刻走一格，斜着走就比直着走快
                 if (Time.time < nextMoveTime) { queuedMove = key; return; }
-                TryMove(dx, dy);
-                nextMoveTime = Time.time + MoveInterval;   // 平滑移动：滑完这一格紧接着走下一格，不再停顿
+                Walk(dx, dy);
                 return;
             }
             if (key == InputKey.Confirm) Investigate();
@@ -99,8 +98,7 @@ namespace LiuBeiRPG.Game
             {
                 DirOf(queuedMove.Value, out dx, out dy);
                 queuedMove = null;
-                TryMove(dx, dy);
-                nextMoveTime = Time.time + MoveInterval;
+                Walk(dx, dy);
                 return;
             }
             // 按住方向键连续移动
@@ -108,10 +106,21 @@ namespace LiuBeiRPG.Game
             {
                 if (!held.Contains(k)) continue;
                 DirOf(k, out dx, out dy);
-                TryMove(dx, dy);
-                nextMoveTime = Time.time + MoveInterval;
+                Walk(dx, dy);
                 return;
             }
+        }
+
+        /// <summary>
+        /// 走一格并排好下一格的时间。紧接着上一格走时从上一格「该滑完」的那一刻算起，
+        /// 不把这一帧的迟到算进去：以前每格都多等最多一帧、人在格子上停一下，连走就一顿一顿的。
+        /// </summary>
+        void Walk(int dx, int dy)
+        {
+            float start = Time.time - nextMoveTime < 0.1f ? Mathf.Min(nextMoveTime, Time.time) : Time.time;
+            TryMove(dx, dy);
+            if (lastStepTime == Time.time) lastStepTime = start;   // 真走出去了：滑动从 start 算，画面接得上
+            nextMoveTime = start + MoveInterval;
         }
 
         static bool DirOf(InputKey key, out int dx, out int dy)
@@ -389,6 +398,7 @@ namespace LiuBeiRPG.Game
             float t = Time.time, w = map.Width, h = map.Height;
             int count = petal ? 70 : 40;
             var prng = new System.Random(11);
+            World.BeginBatch(tex);
             for (int i = 0; i < count; i++)
             {
                 float bx = (float)prng.NextDouble() * w, phase = (float)prng.NextDouble();
@@ -401,6 +411,7 @@ namespace LiuBeiRPG.Game
                 var size = petal ? new Vector2(0.24f, 0.16f) : new Vector2(0.26f, 0.15f);
                 World.Sprite(tex, new Vector2(x, -y), size, (t * (60 + i % 5 * 25) + i * 47) % 360f, c);
             }
+            World.EndBatch();
             // 云影：大团的软阴影从左往右飘
             for (int i = 0; i < 3; i++)
             {
@@ -518,9 +529,13 @@ namespace LiuBeiRPG.Game
             }
             // 深色描边：剪影朝 8 个方向各偏一点先画，贴近地图像素画的粗描边（偏 1.2 虚拟像素）
             // 身上乘这张地图的环境光，室内压暗、户外略暖；阵亡压灰
+            // 描边只给主角身边的人（队友一直在 3 格内）：每个人每个部件要多画 4～8 遍，是人物最大的开销。
+            // 4 格外 1 格内淡出、5 格外不画，走过去时不会一下冒出来；远处的人小，没描边也看不出
+            float ol = Mathf.Clamp01(OutlineFar - (cell - LeaderPos()).magnitude);
             World.PuppetOutlined(a, foot, scale, dead ? new Color(0.5f, 0.5f, 0.5f) : Gfx.Hex(map.Light), waterY,
-                OutlineDirs, 1.2f / tile, new Color(0.14f, 0.09f, 0.06f));
+                ol > 0 ? OutlineDirs : null, 1.2f / tile, new Color(0.14f, 0.09f, 0.06f, ol));
         }
+        const float OutlineFar = 5f;   // 离主角几格以外不描边（再往里 1 格是淡出区）
         /// <summary>描边方向：电脑上 8 个方向；手机上只取 4 个斜方向，人物的 draw call 少一半，1 像素多的描边看不出差别。</summary>
         static readonly Vector2[] OutlineDirs = Application.isMobilePlatform
             ? new[] { new Vector2(0.7071f, 0.7071f), new Vector2(-0.7071f, 0.7071f), new Vector2(-0.7071f, -0.7071f), new Vector2(0.7071f, -0.7071f) }

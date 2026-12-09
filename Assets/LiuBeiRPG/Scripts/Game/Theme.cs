@@ -85,7 +85,7 @@ namespace LiuBeiRPG.Game
             var st = ShapeStyle(n);
             var old = GUI.color;
             GUI.color = old * c;
-            st.Draw(r, false, false, false, false);
+            st.Draw(Gfx.P(r), false, false, false, false);
             GUI.color = old;
         }
 
@@ -122,6 +122,7 @@ namespace LiuBeiRPG.Game
         public static Rect Surface(Rect r, Color fill, float k = 1f, bool pressed = false, bool disabled = false, bool diamond = false)
         {
             bool card = r.height > 90 * k;
+            if (!card && !pressed && !disabled) pressed = Gfx.Held(r);   // 手指按着这颗按钮：下沉（松手才触发）
             float side = (card ? 8 : 6) * k, edge = (card ? 11 : 8) * k;
             if (pressed) { r.y += side - k; side = k; edge = 2 * k; }
             var pal = disabled ? Disabled : CandyOf(fill);

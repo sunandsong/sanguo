@@ -11,6 +11,9 @@ ENV = 'renshengqingdan-d9fc03opf3bac6ba'
 TOOLS = pathlib.Path(__file__).resolve().parent
 RES = TOOLS.parent / 'Assets/LiuBeiRPG/Resources'
 ENGINE = pathlib.Path.home() / 'Desktop/sanguoguge/Packages/com.sunandsong.puppet/Runtime/Resources'
+if not ENGINE.exists():   # 同 build_wx.sh：没有 sanguoguge 就用并排的 rpgguge
+    ENGINE = TOOLS.parent.parent / 'rpgguge/Packages/com.sunandsong.puppet/Runtime/Resources'
+PROC = 'half1'   # 图片处理方式的版本：改了压图规则就换个值，所有图会重新处理上传
 RECORD = TOOLS / 'art_uploaded.json'
 dry = '--dry-run' in sys.argv
 
@@ -37,7 +40,8 @@ def upload(local, remote):
 
 record = json.loads(RECORD.read_text()) if RECORD.exists() else {}   # 相对路径 → [md5, 云上路径]
 src = dict(sources())
-changed = [rel for rel, f in src.items() if rel not in record or record[rel][0] != md5(f)]
+changed = [rel for rel, f in src.items() if rel not in record or record[rel][0] != md5(f)
+           or (not rel.startswith('Audio/') and record[rel][2:3] != [PROC])]
 print(f'共 {len(src)} 个源文件，要处理 {len(changed)} 个')
 for rel in changed:
     print('  ', rel)
@@ -61,10 +65,12 @@ try:
             out.parent.mkdir(parents=True, exist_ok=True)
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(src[rel]), '-codec:a', 'libmp3lame', '-b:a', '128k', '-ar', '44100', str(out)], check=True)
         else:
-            png = stage / rel
-            remote = rel if png.exists() else str(pathlib.PurePosixPath(rel).with_suffix('.jpg'))   # compress_art 可能转成了 jpg
+            # compress_art 可能缩了一半（名字加 @h）、转成了 jpg
+            p = pathlib.PurePosixPath(rel)
+            cands = [p, p.with_suffix('.jpg'), p.with_name(p.stem + '@h' + p.suffix), p.with_name(p.stem + '@h.jpg')]
+            remote = next(str(c) for c in cands if (stage / str(c)).exists())
         if upload(stage / remote, remote):
-            record[rel] = [md5(src[rel]), remote]
+            record[rel] = [md5(src[rel]), remote] + ([] if rel.startswith('Audio/') else [PROC])
             print('已上传', remote)
         else:
             failed.append(remote)

@@ -149,6 +149,7 @@ namespace LiuBeiRPG.Game
         {
             float now = Time.time, dt = Time.deltaTime;
             puffs.RemoveAll(p => now - p.T0 > p.Life);
+            World.BeginBatch(PetalTex());
             for (int i = 0; i < puffs.Count; i++)
             {
                 var p = puffs[i];
@@ -161,6 +162,7 @@ namespace LiuBeiRPG.Game
                 float s = p.Leaf ? p.Size : p.Size * (0.6f + age);
                 World.Sprite(PetalTex(), new Vector2(p.P.x, -p.P.y), p.Leaf ? new Vector2(s, s * 0.6f) : new Vector2(s, s * 0.7f), p.Spin * (now - p.T0), c);
             }
+            World.EndBatch();
         }
 
         /// <summary>走近大树：偶尔扑棱飞出几只麻雀，掉几片叶子。每棵树隔一阵才会再惊起。</summary>
@@ -554,6 +556,7 @@ namespace LiuBeiRPG.Game
         void DrawEmitters()
         {
             float t = Time.time;
+            World.BeginBatch(PetalTex());
             foreach (var e in map.Emitters)
             {
                 // 烟：一串越飘越大、越淡的烟团，被风往右吹
@@ -568,6 +571,7 @@ namespace LiuBeiRPG.Game
                     World.Sprite(PetalTex(), new Vector2(x, -y), new Vector2(s, s * 0.8f), i * 40 + t * 8, new Color(0.88f, 0.87f, 0.84f, a));
                 }
             }
+            World.EndBatch();
         }
     }
 }

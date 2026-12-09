@@ -94,6 +94,7 @@ namespace LiuBeiRPG.Game
             if (!Outdoor || a < 0.05f) return;
             float shx, sy, t = Time.time;
             SunShear(out shx, out sy);
+            World.BeginBatch(GlowTex(), true);
             foreach (var d in map.Decor)
             {
                 if (d.Motion != LiuBeiRPG.World.Motion.Plant || d.W < 1.4f) continue;
@@ -111,6 +112,7 @@ namespace LiuBeiRPG.Game
                     World.Glow(GlowTex(), new Rect(p.x - s, p.y - s * 0.5f, s * 2, s), new Color(1f, 0.92f, 0.7f, 0.10f * a));
                 }
             }
+            World.EndBatch();
         }
 
         // ---------------- 天色、灯光、天气 ----------------
@@ -129,6 +131,7 @@ namespace LiuBeiRPG.Game
             World.Tint(new Rect(area.x - 2, area.y - 2, area.width + 4, area.height + 4), sky);
 
             float night = Night, t = Time.time;
+            World.BeginBatch(GlowTex(), true);   // 灯笼、萤火、篝火的光：一批画完
             if (night > 0.02f)
             {
                 foreach (var d in map.Decor)
@@ -157,6 +160,7 @@ namespace LiuBeiRPG.Game
                 float flick = 0.8f + 0.2f * Mathf.PerlinNoise(t * 6f, e.X);
                 Light(new Vector2(e.X, e.Y), 2.6f * flick, new Color(1f, 0.5f, 0.2f), (0.15f + 0.6f * night) * flick);
             }
+            World.EndBatch();
             DrawRain(area);
         }
 
@@ -174,6 +178,7 @@ namespace LiuBeiRPG.Game
             float t = Time.time;
             int n = (int)(220 * rain);
             float slant = 0.25f + wind * 0.35f;
+            World.BeginBatch(Texture2D.whiteTexture);
             for (int i = 0; i < n; i++)
             {
                 float ph = i * 0.6180339f;
@@ -182,6 +187,7 @@ namespace LiuBeiRPG.Game
                 x = area.x + Mathf.Repeat(x - area.x + (y - area.y) * slant, area.width);
                 World.Sprite(Texture2D.whiteTexture, new Vector2(x, -y), new Vector2(0.025f, 0.42f), -Mathf.Atan(slant) * Mathf.Rad2Deg, new Color(0.8f, 0.86f, 1f, 0.32f * rain));
             }
+            World.EndBatch();
             // 地上溅起的小圈；水面上的大一点
             if (Random.value < rain * 0.9f)
             {
@@ -207,6 +213,7 @@ namespace LiuBeiRPG.Game
         void DrawDust(Rect area)
         {
             float t = Time.time;
+            World.BeginBatch(GlowTex(), true);
             for (int i = 0; i < 22; i++)
             {
                 float ph = i * 4.1f;
@@ -215,6 +222,7 @@ namespace LiuBeiRPG.Game
                 float tw = 0.4f + 0.6f * Mathf.Clamp01(Mathf.Sin(t * 0.9f + ph));
                 World.Glow(GlowTex(), new Rect(p.x - 0.05f, p.y - 0.05f, 0.1f, 0.1f), new Color(1f, 0.9f, 0.7f, 0.35f * tw));
             }
+            World.EndBatch();
         }
 
         /// <summary>室内烛光：整体亮度轻轻地闪。</summary>
