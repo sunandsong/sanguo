@@ -5,8 +5,8 @@ using UnityEngine;
 namespace LiuBeiRPG.Game
 {
     /// <summary>
-    /// 开场漫画：横屏整页看，竖屏一格一格推镜头看。每页一句旁白打字机打出来。
-    /// 确定 / 点屏幕：字没打完先打完，打完了下一格（竖屏）或下一页；取消 / 左上「跳过」：直接看完。
+    /// 开场漫画：横屏整页看，竖屏一格一格推镜头看。每页一句旁白，整句直接出来（淡入）。
+    /// 确定 / 点屏幕 / 右下「下一页」：下一格（竖屏）或下一页，最后一页按钮是「开始」；取消 / 左上「跳过」：直接看完。
     /// </summary>
     public partial class GameRoot
     {
@@ -25,7 +25,6 @@ namespace LiuBeiRPG.Game
         int comicPage, comicPanel;
         float comicPageAt, comicStepAt, comicCapAt;
         Rect comicFrom, comicCam;   // 竖屏推镜头：从哪格移到哪格（原图像素）
-        const float ComicCps = 18f;  // 打字速度：字 / 秒
 
         public void ShowComic(string[] pages, string[] captions, Action onDone)
         {
@@ -58,12 +57,10 @@ namespace LiuBeiRPG.Game
             return ComicPanels.TryGetValue(comicPages[page], out ps) ? ps.Length : 1;
         }
 
-        bool ComicTyped { get { return (Time.time - comicCapAt) * ComicCps >= Caption.Length; } }
         string Caption { get { return comicCaps != null && comicPage < comicCaps.Length ? comicCaps[comicPage] ?? "" : ""; } }
 
         void ComicNext()
         {
-            if (!ComicTyped) { comicCapAt = -999; return; }   // 先把字打完
             if (ComicPortrait && comicPanel < ComicPanelCount(comicPage) - 1)
             {
                 comicFrom = comicCam;
@@ -138,18 +135,20 @@ namespace LiuBeiRPG.Game
                 }
             }
 
-            // 旁白：深色带 + 打字机
+            // 旁白：深色带，整句直接出来（换页时 0.3 秒淡入）
             string cap = Caption;
-            int shown = Mathf.Clamp(Mathf.FloorToInt((Time.time - comicCapAt) * ComicCps), 0, cap.Length);
+            float capA = Mathf.Clamp01((Time.time - comicCapAt) / 0.3f);
+            bool last = comicPage == comicPages.Length - 1 && (!portrait || comicPanel >= ComicPanelCount(comicPage) - 1);
+            var nextBtn = new Rect(safe.xMax - 24 - 132, safe.yMax - 30 - 48, 132, 48);   // 右下「下一页」，压在旁白带里、页码圆点上面
             if (cap.Length > 0)
             {
                 var band = portrait ? new Rect(0, safe.yMax - capH, Gfx.VW, capH + (Gfx.VH - safe.yMax))
                                     : new Rect(0, Gfx.VH - capH, Gfx.VW, capH);
                 Gfx.Rect(band, new Color(0.05f, 0.03f, 0.1f, portrait ? 0.95f : 0.72f));
                 Gfx.Rect(new Rect(band.x, band.y, band.width, 3), new Color(1f, 0.83f, 0.25f, 0.9f));
-                var tr = portrait ? new Rect(safe.x + 24, band.y + 18, safe.width - 48, capH - 36)
-                                  : new Rect(safe.x + 60, band.y + 10, safe.width - 120, capH - 20);
-                Gfx.Text(tr, cap.Substring(0, shown), portrait ? 22 : 24, new Color(1f, 0.96f, 0.86f), portrait ? TextAnchor.UpperLeft : TextAnchor.MiddleCenter, true);
+                var tr = portrait ? new Rect(safe.x + 24, band.y + 18, safe.width - 48, capH - 36 - 52)   // 下面留出按钮那一行
+                                  : new Rect(safe.x + 60, band.y + 10, safe.width - 120 - 150, capH - 20);   // 右边留出按钮
+                Gfx.Text(tr, cap, portrait ? 22 : 24, new Color(1f, 0.96f, 0.86f, capA), portrait ? TextAnchor.UpperLeft : TextAnchor.MiddleCenter, true);
             }
             // 进度：几页里的第几页，右下小圆点
             for (int i = 0; i < comicPages.Length; i++)
@@ -165,6 +164,8 @@ namespace LiuBeiRPG.Game
             Gfx.Pill(skip, new Color(1f, 0.97f, 0.9f, 0.92f));
             Gfx.Text(skip, "跳过", 18, new Color(0.13f, 0.1f, 0.28f), TextAnchor.MiddleCenter, false, false);
             if (Gfx.Clicked(skip)) { ComicEnd(); return; }
+            Theme.Button(nextBtn, last ? "开始" : "下一页", 21, Theme.Accent, Theme.AccentInk, 0.7f);
+            if (Gfx.Clicked(new Rect(nextBtn.x - 6, nextBtn.y - 6, nextBtn.width + 12, nextBtn.height + 12))) { ComicNext(); return; }
             if (Gfx.Clicked(new Rect(0, 0, Gfx.VW, Gfx.VH))) ComicNext();
         }
     }
