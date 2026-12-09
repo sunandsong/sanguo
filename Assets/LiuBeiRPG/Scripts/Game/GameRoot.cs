@@ -47,6 +47,7 @@ namespace LiuBeiRPG.Game
             if (instance != null && instance != this) { Destroy(gameObject); return; }
             instance = this;
             DontDestroyOnLoad(gameObject);
+            useGUILayout = false;   // 不用 GUILayout：省掉每帧 OnGUI 的 Layout 那一遍（界面全部重算一次），点击改在 Repaint 里判（Gfx.Clicked）
             Application.targetFrameRate = 60;
             LoadSettings();
             // 中文显示成方块时：把任意中文 TTF/OTF 字体命名为 ChineseFont 放进 Assets/LiuBeiRPG/Resources/
@@ -529,6 +530,7 @@ namespace LiuBeiRPG.Game
             GUI.matrix = Matrix4x4.identity;
             Gfx.Paper = false;
             if (mode != Mode.Map && mode != Mode.Battle) Gfx.Rect(new Rect(0, 0, Screen.width, Screen.height), Color.black);   // 大地图由相机画在底下
+            else BlitWorld();   // 微信里地图画在小图里，这里拉满全屏
             Gfx.BeginScaled();
             if (SceneLoading) { DrawSceneLoad(); return; }   // 场景加载页盖满全屏
             if (loadOpen) { DrawLoadPage(); DrawNote(); return; }   // 读档页盖满全屏，下面的都不画、不吃点击

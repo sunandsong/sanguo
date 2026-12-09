@@ -33,20 +33,35 @@ namespace LiuBeiRPG.Game
                         int dot = line.LastIndexOf('.');
                         if (dot <= 0) continue;
                         string key = line.Substring(0, dot), ext = line.Substring(dot).Trim();
-                        // 「xxx@h.jpg」= 上传时缩成了一半（见 Tools/compress_art.py）：路径还是 xxx，请求时带上 @h，画的时候按原尺寸算
-                        if (key.EndsWith(HalfMark, System.StringComparison.Ordinal)) { key = key.Substring(0, key.Length - HalfMark.Length); ext = HalfMark + ext; half.Add(key); }
-                        files[key] = ext;
+                        // 「xxx@d3.jpg」= 上传时长宽缩到 1/3（见 Tools/compress_art.py；旧的「@h」= 1/2）：路径还是 xxx，请求时带上后缀，画的时候按原尺寸算
+                        int at = key.LastIndexOf('@');
+                        if (at > 0)
+                        {
+                            string tag = key.Substring(at);
+                            int n = tag == "@h" ? 2 : tag.Length == 3 && tag[1] == 'd' && char.IsDigit(tag[2]) ? tag[2] - '0' : 0;
+                            if (n > 1) { key = key.Substring(0, at); ext = tag + ext; shrink[key] = n; }
+                        }
+                        if (ext.EndsWith(".astc", System.StringComparison.Ordinal)) astcExt[key] = ext;   // 同一张图的 ASTC 副本（GPU 压缩格式）
+                        else files[key] = ext;
                     }
                 return files;
             }
         }
 
-        const string HalfMark = "@h";
-        static readonly HashSet<string> half = new HashSet<string>();          // 云上缩过一半的路径
-        static readonly HashSet<Texture> halfTex = new HashSet<Texture>();     // 解码出来的这些图
+        static readonly Dictionary<string, int> shrink = new Dictionary<string, int>();      // 云上缩小过的路径 → 缩了几倍
 
-        /// <summary>这张图 1 像素顶原图几像素：云上缩过一半的是 2，其余 1。按像素摆位置的（人偶部件）要乘上它。</summary>
-        public static float PixelScale(Texture t) { return t != null && halfTex.Contains(t) ? 2f : 1f; }
+        // ---------------- GPU 压缩纹理（ASTC） ----------------
+        // 上传时每张手绘图 / 人偶部件旁边多一份 .astc（Tools/texenc）：GPU 直接用，显存是 RGBA32 的 1/9～1/16，也不用在主线程解 png。
+        // 手机支持 ASTC 就下这份，不支持、或者下坏了解不开，就退回 png / jpg。
+        static readonly Dictionary<string, string> astcExt = new Dictionary<string, string>();   // 路径 → ASTC 副本的后缀（如「@d3.astc」）
+        static readonly HashSet<string> noAstc = new HashSet<string>();                            // ASTC 解不开的：改下原图
+        static bool? astcOk;
+        static bool AstcOk { get { return (astcOk ?? (astcOk = SystemInfo.SupportsTextureFormat(TextureFormat.ASTC_6x6) && SystemInfo.SupportsTextureFormat(TextureFormat.ASTC_8x8))).Value; } }
+        static string AstcFor(string path) { string e; return AstcOk && !noAstc.Contains(path) && astcExt.TryGetValue(path, out e) ? e : null; }
+        static readonly Dictionary<Texture, int> shrinkTex = new Dictionary<Texture, int>();  // 解码出来的这些图
+
+        /// <summary>这张图 1 像素顶原图几像素：云上缩到 1/3 的是 3，其余 1。按像素摆位置的（人偶部件）要乘上它。</summary>
+        public static float PixelScale(Texture t) { int n; return t != null && shrinkTex.TryGetValue(t, out n) ? n : 1f; }
 
         /// <summary>path 是 Resources 下的相对路径，不带扩展名，如 "Map/Art/title_bg"、"Puppets/liubei/front/head"。</summary>
         public static Texture2D Tex(string path)
@@ -168,7 +183,8 @@ namespace LiuBeiRPG.Game
             retryAt[path] = float.MaxValue;
             if (bg) background++;
             string ext;
-            var req = UnityWebRequest.Get(Base + path + (Files.TryGetValue(path, out ext) ? ext : ".png"));
+            ext = AstcFor(path) ?? (Files.TryGetValue(path, out ext) ? ext : ".png");
+            var req = UnityWebRequest.Get(Base + path + ext);
             req.timeout = 30;   // 挂住不回的请求也要算完成，不然首页「下载中」会卡住、按钮一直灰着
             req.SendWebRequest().completed += _ =>
             {
@@ -200,9 +216,17 @@ namespace LiuBeiRPG.Game
             while (decodeQueue.Count > 0)
             {
                 var kv = decodeQueue.Dequeue();
-                cache[kv.Key] = Decode(kv.Key, kv.Value);
-                decoded.Add(kv.Key);
+                var t = Decode(kv.Key, kv.Value);
                 retryAt.Remove(kv.Key);
+                if (t == null)   // ASTC 解不开：这张改下原图（下一次 Tex 时重新下）
+                {
+                    noAstc.Add(kv.Key);
+                    byte[] old;
+                    if (stored.TryGetValue(kv.Key, out old)) { storedBytes -= old.Length; stored.Remove(kv.Key); }
+                    continue;
+                }
+                cache[kv.Key] = t;
+                decoded.Add(kv.Key);
                 if (Time.realtimeSinceStartup - start > DecodeBudget) break;
             }
         }
@@ -232,7 +256,7 @@ namespace LiuBeiRPG.Game
             foreach (var p in drop)
             {
                 Texture2D t;
-                if (cache.TryGetValue(p, out t) && t != null) { halfTex.Remove(t); Object.Destroy(t); }
+                if (cache.TryGetValue(p, out t) && t != null) { shrinkTex.Remove(t); Object.Destroy(t); }
                 cache.Remove(p);
                 decoded.Remove(p);
             }
@@ -243,11 +267,35 @@ namespace LiuBeiRPG.Game
         static Texture2D Decode(string path, byte[] bytes)
         {
             bool pixel = path.StartsWith("Map/") && !path.StartsWith("Map/Art/");
-            var t = new Texture2D(2, 2, TextureFormat.RGBA32, !pixel) { name = path };
-            t.LoadImage(bytes, true);   // png、jpg 都认；不留 CPU 副本，省内存
+            Texture2D t;
+            if (bytes.Length > 16 && bytes[0] == 'L' && bytes[1] == 'B' && bytes[2] == 'T' && bytes[3] == '1')
+            {
+                // ASTC：16 字节头（宽、高、格式、mip 层数，见 Tools/texenc/Assets/Editor/TexEnc.cs）+ Unity 原始纹理数据，直接交给 GPU
+                try
+                {
+                    int w = System.BitConverter.ToInt32(bytes, 4), h = System.BitConverter.ToInt32(bytes, 8), mips = bytes[13];
+                    var fmt = bytes[12] == 1 ? TextureFormat.ASTC_8x8 : TextureFormat.ASTC_6x6;
+                    t = new Texture2D(w, h, fmt, mips, false) { name = path };
+                    var raw = new byte[bytes.Length - 16];
+                    System.Buffer.BlockCopy(bytes, 16, raw, 0, raw.Length);
+                    t.LoadRawTextureData(raw);
+                    t.Apply(false, true);   // 不留 CPU 副本
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogWarning("ASTC 解不开，改用原图：" + path + " " + e.Message);
+                    return null;
+                }
+            }
+            else
+            {
+                t = new Texture2D(2, 2, TextureFormat.RGBA32, !pixel) { name = path };
+                t.LoadImage(bytes, true);   // png、jpg 都认；不留 CPU 副本，省内存
+            }
             t.filterMode = pixel ? FilterMode.Point : FilterMode.Bilinear;
             t.wrapMode = TextureWrapMode.Clamp;
-            if (half.Contains(path)) halfTex.Add(t);
+            int n;
+            if (shrink.TryGetValue(path, out n)) shrinkTex[t] = n;
             return t;
         }
     }

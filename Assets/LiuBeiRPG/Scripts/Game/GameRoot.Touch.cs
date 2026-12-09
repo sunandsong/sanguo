@@ -89,6 +89,12 @@ namespace LiuBeiRPG.Game
                     }
                     else if (joyFinger < 0 && p.x < Gfx.VW * 0.5f) { joyFinger = t.fingerId; joyBase = p; joyKnob = p; }   // 左半屏哪里按下，摇杆就挪到哪里
                 }
+                else if (joyFinger < 0 && down && t.fingerId != pressBtn && p.x < Gfx.VW * 0.5f)
+                {
+                    // 按下那一帧没接住的手指（微信里第一次触摸时 touchSupported 还是 false、触摸 UI 没出来；或者在加载页 / 对话框关掉的同时按下的）：
+                    // 摇杆空着就接过来，从当前位置当摇杆中心，不用抬手再按一次
+                    joyFinger = t.fingerId; joyBase = p; joyKnob = p;
+                }
                 else if (t.fingerId == joyFinger)
                 {
                     if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) { ReleaseJoy(); continue; }

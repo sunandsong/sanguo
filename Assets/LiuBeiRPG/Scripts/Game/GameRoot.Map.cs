@@ -247,7 +247,34 @@ namespace LiuBeiRPG.Game
         {
             bool onMap = (mode == Mode.Map || mode == Mode.Battle) && map != null;   // 战斗时地图照画，当战场背景
             postFx.enabled = onMap;
+            SetWorldTarget(onMap);
             if (onMap) DrawWorld();
+        }
+
+        // ---------------- 地图降分辨率画 ----------------
+        // 微信里（WebGL）地图和人物先画进一张小一点的图（长边最多 WorldMaxPixels），OnGUI 开头拉满全屏贴上去；
+        // 界面（按钮、字）照旧按屏幕原分辨率画，清楚。地图糊一点，填充像素和后处理少好几倍。
+        const int WorldMaxPixels = 1024;
+        RenderTexture worldRT;
+
+        void SetWorldTarget(bool on)
+        {
+            if (!on || Application.platform != RuntimePlatform.WebGLPlayer) { if (cam.targetTexture != null) cam.targetTexture = null; return; }
+            float k = Mathf.Min(1f, WorldMaxPixels / (float)Mathf.Max(Screen.width, Screen.height));
+            int w = Mathf.Max(16, Mathf.RoundToInt(Screen.width * k)), h = Mathf.Max(16, Mathf.RoundToInt(Screen.height * k));
+            if (worldRT == null || worldRT.width != w || worldRT.height != h)
+            {
+                if (worldRT != null) { cam.targetTexture = null; worldRT.Release(); Destroy(worldRT); }
+                worldRT = new RenderTexture(w, h, 0, RenderTextureFormat.Default) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "WorldRT" };
+            }
+            cam.targetTexture = worldRT;
+        }
+
+        /// <summary>OnGUI 开头：地图画在小图里时，拉满全屏贴上去（界面画在它上面）。</summary>
+        void BlitWorld()
+        {
+            if (cam == null || cam.targetTexture == null || Event.current.type != EventType.Repaint) return;
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), cam.targetTexture, ScaleMode.StretchToFill, false);
         }
 
         /// <summary>地图、人物、前景、飘落物：交给相机画（才吃得到后处理）。</summary>
@@ -495,6 +522,9 @@ namespace LiuBeiRPG.Game
             // 格子大小统一按 20×14 的大地图铺满屏幕算，室内等小地图人物不会跟着放大
             // ponytail: 写死 21×14，以后有更大的地图也照样是这个格子大小
             tile = Mathf.Max(Gfx.VW / 21f, Gfx.VH / 14f);
+            // 镜头拉远 CamZoom 倍（看得到更多格子），但不拉到比地图还大：大地图拉远，涿县（14 行）、室内这些小图照旧，四周不露黑边
+            float fill = Mathf.Max(Gfx.VH / map.Height, Gfx.VW / (map.Width + map.ArtMargin * 2));
+            tile = Mathf.Min(tile, Mathf.Max(tile / CamZoom, fill));
             var lp = camFocus;   // 镜头缓动跟着主角，见 GameRoot.Camera
             float mg = map.ArtMargin, artW = (map.Width + mg * 2) * tile, artH = map.Height * tile;
             // 比屏幕大就跟着主角滚动（夹在边上），比屏幕小就居中，四周留黑
@@ -535,6 +565,7 @@ namespace LiuBeiRPG.Game
             World.PuppetOutlined(a, foot, scale, dead ? new Color(0.5f, 0.5f, 0.5f) : Gfx.Hex(map.Light), waterY,
                 ol > 0 ? OutlineDirs : null, 1.2f / tile, new Color(0.14f, 0.09f, 0.06f, ol));
         }
+        const float CamZoom = 1.3f;    // 地图镜头拉远倍数（1 = 原来的 21×14 格大小）
         const float OutlineFar = 5f;   // 离主角几格以外不描边（再往里 1 格是淡出区）
         /// <summary>描边方向：电脑上 8 个方向；手机上只取 4 个斜方向，人物的 draw call 少一半，1 像素多的描边看不出差别。</summary>
         static readonly Vector2[] OutlineDirs = Application.isMobilePlatform

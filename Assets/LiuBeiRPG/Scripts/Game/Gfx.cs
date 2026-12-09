@@ -360,7 +360,7 @@ namespace LiuBeiRPG.Game
         static int ptrFrame = -1, ptrFinger = -1, eatFrame = -1;
         static bool ptrDown, ptrUp, ptrEaten, tapUsed;
         static Vector2 ptrStart, ptrNow;   // 屏幕坐标（左下原点）
-        static Rect heldRect;              // 这一帧按着的按钮（Layout 里由第一个命中的 Clicked 认领，Repaint 时画成按下）
+        static Rect heldRect;              // 按着的按钮（Repaint 里由第一个命中的 Clicked 认领；按钮先画后判，所以画的时候看上一帧认领的）
         static int heldFrame = -1, handledFrame = -1;
         const int MouseFinger = 99;
 
@@ -418,7 +418,7 @@ namespace LiuBeiRPG.Game
         public static bool Clicked(Rect r, string sfx = "ui_tap")
         {
             if (BlockClicks) return false;
-            if (Event.current.type != EventType.Layout) return false;
+            if (Event.current.type != EventType.Repaint) return false;   // GameRoot 关了 Layout 事件（useGUILayout = false），点击在 Repaint 里判
             Poll();
             if (ptrEaten || tapUsed || (!ptrDown && !ptrUp)) return false;
             if (!r.Contains(GuiPoint(ptrStart)) || !r.Contains(GuiPoint(ptrNow))) return false;
@@ -435,10 +435,13 @@ namespace LiuBeiRPG.Game
         /// <summary>Repaint 时：r（按钮的样子）正被按着吗。软糖按钮自己画下沉，调用后这一帧不再整体缩放。</summary>
         public static bool Held(Rect r)
         {
-            if (Event.current.type != EventType.Repaint || heldFrame != Time.frameCount || handledFrame == Time.frameCount || !Inside(r, heldRect)) return false;
+            if (Event.current.type != EventType.Repaint || !HeldNow || handledFrame == Time.frameCount || !Inside(r, heldRect)) return false;
             handledFrame = Time.frameCount;
             return true;
         }
+
+        // 这一帧或上一帧有按钮被认领（按钮先画、后调 Clicked，这一帧画的时候还没认领，看上一帧的）
+        static bool HeldNow { get { return heldFrame >= Time.frameCount - 1 && ptrDown; } }
 
         static bool Inside(Rect r, Rect h) { const float m = 3; return r.xMin >= h.xMin - m && r.xMax <= h.xMax + m && r.yMin >= h.yMin - m && r.yMax <= h.yMax + m; }
 
@@ -448,7 +451,7 @@ namespace LiuBeiRPG.Game
         /// </summary>
         public static Rect P(Rect r)
         {
-            if (heldFrame != Time.frameCount || handledFrame == Time.frameCount || Event.current.type != EventType.Repaint || !Inside(r, heldRect)) return r;
+            if (!HeldNow || handledFrame == Time.frameCount || Event.current.type != EventType.Repaint || !Inside(r, heldRect)) return r;
             const float s = 0.95f;
             var c = heldRect.center;
             return new Rect(c.x + (r.x - c.x) * s, c.y + (r.y - c.y) * s + 2, r.width * s, r.height * s);
