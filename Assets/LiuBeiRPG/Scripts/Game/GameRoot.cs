@@ -62,6 +62,18 @@ namespace LiuBeiRPG.Game
             BeginSceneLoad(new List<string> { "Map/Art/title_bg", "Map/Art/title_logo" }, () => titleShownAt = -1);
         }
 
+        /// <summary>设置里的「退出游戏」：不关小游戏，回到首页（首页底图可能换章节时放掉了，下好再播入场）。</summary>
+        void ReturnToTitle()
+        {
+            dialogueQueue.Clear();
+            currentDialogue = null;
+            choice = null;
+            chestFx = null;
+            comicPages = null;
+            mode = Mode.Title;
+            BeginSceneLoad(new List<string> { "Map/Art/title_bg", "Map/Art/title_logo" }, () => titleShownAt = -1);
+        }
+
         void NewGame()
         {
             party = new Party();

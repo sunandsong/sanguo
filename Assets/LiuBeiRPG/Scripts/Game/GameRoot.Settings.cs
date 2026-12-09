@@ -86,7 +86,7 @@ namespace LiuBeiRPG.Game
                 var box = new Rect(safe.center.x - PanelW * k * 0.5f, safe.center.y - ConfirmH * k * 0.5f, PanelW * k, ConfirmH * k);
                 Func<float, float, float, float, Rect> C = (x, y, w, h) => new Rect(box.x + x * k, box.y + y * k, w * k, h * k);
                 Theme.Surface(box, Theme.Paper, k, false, false, true);
-                Gfx.Text(C(0, 30, PanelW, 46), "确定退出游戏？", F(30), Theme.PaperInk, TextAnchor.MiddleCenter, false, false);
+                Gfx.Text(C(0, 30, PanelW, 46), "退出到首页？", F(30), Theme.PaperInk, TextAnchor.MiddleCenter, false, false);
                 Gfx.Text(C(0, 84, PanelW, 28), "没存档的进度会丢失", F(18), Theme.Fade(Theme.PaperInk, 0.85f), TextAnchor.MiddleCenter, false, false);
                 bool closeHit = CloseButton(C(PanelW - 58, 14, 44, 44), k);
                 var cancel = C(31, 137, (PanelW - 62 - 14) / 2, 49);
@@ -98,7 +98,7 @@ namespace LiuBeiRPG.Game
                 {
                     settingsOpen = confirmExit = false;
                     PlayerPrefs.Save();
-                    ExitGame();
+                    ReturnToTitle();
                     return;
                 }
                 else if (!Gfx.Clicked(box, null) && Gfx.Clicked(screen, null)) confirmExit = false;   // 点框外 = 取消
