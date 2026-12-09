@@ -81,36 +81,7 @@ namespace LiuBeiRPG.Game
         public static void Shape(Rect r, Color c, float rad)
         {
             if (!Repaint || r.width <= 0 || r.height <= 0) return;
-            int n = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(rad, Mathf.Min(r.width, r.height) * 0.5f)), 1, 64);
-            var st = ShapeStyle(n);
-            var old = GUI.color;
-            GUI.color = old * c;
-            st.Draw(Gfx.P(r), false, false, false, false);
-            GUI.color = old;
-        }
-
-        static readonly Dictionary<int, GUIStyle> shapeStyles = new Dictionary<int, GUIStyle>();
-
-        static GUIStyle ShapeStyle(int rad)
-        {
-            GUIStyle st;
-            if (shapeStyles.TryGetValue(rad, out st)) return st;
-            int n = rad * 2 + 2;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
-            var px = new Color32[n * n];
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    float dx = Mathf.Max(0, Mathf.Max(rad - x - 0.5f, x + 0.5f - (n - rad)));
-                    float dy = Mathf.Max(0, Mathf.Max(rad - y - 0.5f, y + 0.5f - (n - rad)));
-                    float a = Mathf.Clamp01(rad - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f);
-                    px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255));
-                }
-            tex.SetPixels32(px);
-            tex.Apply(false, true);
-            st = new GUIStyle { border = new RectOffset(rad, rad, rad, rad) };
-            st.normal.background = tex;
-            return shapeStyles[rad] = st;
+            Gfx.Nine(Gfx.P(r), Mathf.Min(rad, 64), GUI.color * c);   // 按屏幕物理像素生成圆角，边缘光滑（见 Gfx「高清绘制」）
         }
 
         /// <summary>

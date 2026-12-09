@@ -171,32 +171,72 @@ namespace LiuBeiRPG.Game
             Text(new Rect(r.x + (sel ? 14 : 8), r.y + 4, r.width - 14, r.height), text, size, c);
         }
 
-        static GUIStyle roundStyle;
-
-        /// <summary>圆角矩形（半径 12），九宫格拉伸，任意大小都不变形。</summary>
+        /// <summary>圆角矩形（半径 12），任意大小都不变形。</summary>
         public static void RoundRect(Rect r, Color c)
         {
             if (Event.current.type != EventType.Repaint) return;
-            if (roundStyle == null)
+            Nine(P(r), 12, c);
+        }
+
+        // ---------------- 高清绘制 ----------------
+        // 界面按虚拟分辨率（竖屏 540 宽）排版，再由 GUI.matrix 放大到屏幕（手机上约 2～3 倍）。
+        // 圆角贴图、字要是也按虚拟像素生成，放大后边缘一圈糊 / 锯齿、字像老黑白机。
+        // 所以按屏幕实际像素生成，画的时候临时把矩阵缩回去、矩形放大同样倍数，屏幕上大小不变、边缘按物理像素抗锯齿。
+
+        /// <summary>当前 GUI.matrix 的放大倍数（物理像素 / 虚拟像素），按 0.5 取整，至少 1。</summary>
+        static float HiK()
+        {
+            var m = GUI.matrix;
+            float k = Mathf.Sqrt(m.m00 * m.m00 + m.m10 * m.m10);
+            return Mathf.Max(1f, Mathf.Round(k * 2f) * 0.5f);
+        }
+
+        /// <summary>临时把矩阵缩 1/k（后面按物理像素画），返回原矩阵，画完还原。</summary>
+        static Matrix4x4 BeginHi(float k)
+        {
+            var old = GUI.matrix;
+            if (k != 1f) GUI.matrix = old * Matrix4x4.Scale(new Vector3(1f / k, 1f / k, 1f));
+            return old;
+        }
+
+        static Rect Mul(Rect r, float k) { return new Rect(r.x * k, r.y * k, r.width * k, r.height * k); }
+
+        static readonly Dictionary<int, GUIStyle> nineStyles = new Dictionary<int, GUIStyle>();
+
+        /// <summary>圆角矩形 / 胶囊：半径 rad（虚拟像素，超过短边一半按一半），按物理像素的白色九宫格，颜色 c（直接设成 GUI.color）。</summary>
+        public static void Nine(Rect r, float rad, Color c)
+        {
+            if (Event.current.type != EventType.Repaint || r.width <= 0 || r.height <= 0) return;
+            float k = HiK();
+            int pr = Mathf.RoundToInt(Mathf.Min(rad, Mathf.Min(r.width, r.height) * 0.5f) * k);
+            pr = pr <= 32 ? pr : pr <= 96 ? pr & ~1 : pr & ~3;   // 大半径隔 2 / 4 像素取一档，少生成几张贴图
+            pr = Mathf.Clamp(pr, 1, 192);
+            GUIStyle st;
+            if (!nineStyles.TryGetValue(pr, out st))
             {
-                const int n = 48, rad = 12;
-                var tex = new Texture2D(n, n) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+                int n = pr * 2 + 2;
+                var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                var px = new Color32[n * n];
                 for (int y = 0; y < n; y++)
                     for (int x = 0; x < n; x++)
                     {
-                        // 到最近圆角圆心的距离，边缘 1 像素做抗锯齿
-                        float dx = Mathf.Max(0, Mathf.Max(rad - x - 0.5f, x + 0.5f - (n - rad)));
-                        float dy = Mathf.Max(0, Mathf.Max(rad - y - 0.5f, y + 0.5f - (n - rad)));
-                        tex.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(rad - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f)));
+                        // 到最近圆角圆心的距离，边缘 1 个物理像素做抗锯齿
+                        float dx = Mathf.Max(0, Mathf.Max(pr - x - 0.5f, x + 0.5f - (n - pr)));
+                        float dy = Mathf.Max(0, Mathf.Max(pr - y - 0.5f, y + 0.5f - (n - pr)));
+                        px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(pr - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f) * 255));
                     }
-                tex.Apply();
-                roundStyle = new GUIStyle { border = new RectOffset(rad, rad, rad, rad) };
-                roundStyle.normal.background = tex;
+                tex.SetPixels32(px);
+                tex.Apply(false, true);
+                st = new GUIStyle { border = new RectOffset(pr, pr, pr, pr) };
+                st.normal.background = tex;
+                nineStyles[pr] = st;
             }
-            var old = GUI.color;
+            var oldC = GUI.color;
             GUI.color = c;
-            roundStyle.Draw(P(r), false, false, false, false);
-            GUI.color = old;
+            var oldM = BeginHi(k);
+            st.Draw(Mul(r, k), false, false, false, false);
+            GUI.matrix = oldM;
+            GUI.color = oldC;
         }
 
         public static GUIStyle Style(int size, TextAnchor anchor = TextAnchor.UpperLeft, bool wrap = false)
@@ -231,16 +271,21 @@ namespace LiuBeiRPG.Game
 
         public static void Text(Rect r, string text, int size, Color c, TextAnchor anchor = TextAnchor.UpperLeft, bool wrap = false, bool shadow = true)
         {
+            if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(text)) return;
             r = P(r);
-            var st = Style(size, anchor, wrap);
+            float k = HiK();   // 字按物理像素大小渲染（见「高清绘制」），不然放大后像老黑白机
+            var st = Style(Mathf.Max(1, Mathf.RoundToInt(size * k)), anchor, wrap);
+            r = Mul(r, k);
+            var oldM = BeginHi(k);
             if (Paper) { c = Ink(c); shadow = false; }
             if (shadow)
             {
                 SetColor(st, new Color(0, 0, 0, 0.8f * c.a));
-                GUI.Label(new Rect(r.x + 1.5f, r.y + 1.5f, r.width, r.height), text, st);
+                GUI.Label(new Rect(r.x + 1.5f * k, r.y + 1.5f * k, r.width, r.height), text, st);
             }
             SetColor(st, c);
             GUI.Label(r, text, st);
+            GUI.matrix = oldM;
         }
 
         static Font brushFont;
@@ -269,8 +314,11 @@ namespace LiuBeiRPG.Game
         public static void FxText(Rect r, string text, int size, Color c, TextAnchor anchor = TextAnchor.MiddleCenter)
         {
             if (string.IsNullOrEmpty(text) || Event.current.type != EventType.Repaint) return;
-            size = Mathf.RoundToInt(size * 1.15f);
             r = P(r);
+            float k = HiK();   // 按物理像素渲染（见「高清绘制」）：字号、矩形都放大 k 倍，矩阵缩回去
+            size = Mathf.RoundToInt(size * 1.15f * k);
+            r = Mul(r, k);
+            var oldM = BeginHi(k);
             var st = BrushStyle(size, anchor);
             float d = Mathf.Max(1.5f, size * 0.09f);
             // 投影：往下错开，叠两层越外越淡
@@ -299,6 +347,7 @@ namespace LiuBeiRPG.Game
             SetColor(st, new Color(Mathf.Lerp(c.r, 1, 0.3f), Mathf.Lerp(c.g, 1, 0.3f), Mathf.Lerp(c.b, 1, 0.3f), c.a));
             GUI.Label(new Rect(size, r.y - top, r.width, r.height), text, st);
             GUI.EndGroup();
+            GUI.matrix = oldM;
         }
 
         /// <summary>兵力条。</summary>
@@ -321,34 +370,11 @@ namespace LiuBeiRPG.Game
             Paper = paper;
         }
 
-        static readonly Dictionary<int, GUIStyle> pillStyles = new Dictionary<int, GUIStyle>();
-
         /// <summary>胶囊 / 圆形：半径 = 短边一半，按半径生成九宫格贴图并缓存（Q 版按钮用）。</summary>
         public static void Pill(Rect r, Color c)
         {
             if (Event.current.type != EventType.Repaint) return;
-            int rad = Mathf.Max(2, Mathf.RoundToInt(Mathf.Min(r.width, r.height) * 0.5f));
-            GUIStyle st;
-            if (!pillStyles.TryGetValue(rad, out st))
-            {
-                int n = rad * 2 + 2;
-                var tex = new Texture2D(n, n) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
-                for (int y = 0; y < n; y++)
-                    for (int x = 0; x < n; x++)
-                    {
-                        float dx = Mathf.Max(0, Mathf.Max(rad - x - 0.5f, x + 0.5f - (n - rad)));
-                        float dy = Mathf.Max(0, Mathf.Max(rad - y - 0.5f, y + 0.5f - (n - rad)));
-                        tex.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(rad - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f)));
-                    }
-                tex.Apply();
-                st = new GUIStyle { border = new RectOffset(rad, rad, rad, rad) };
-                st.normal.background = tex;
-                pillStyles[rad] = st;
-            }
-            var old = GUI.color;
-            GUI.color = c;
-            st.Draw(P(r), false, false, false, false);
-            GUI.color = old;
+            Nine(P(r), Mathf.Min(r.width, r.height) * 0.5f, c);
         }
 
         /// <summary>为 true 时 Clicked 一律不认（菜单上叠着对话框时，点击只给对话框）。</summary>
@@ -358,7 +384,10 @@ namespace LiuBeiRPG.Game
         // 不用 IMGUI 的点击事件（微信小游戏里收不到触摸）：直接读 Input。每帧刷新一次指针状态。
         // 松手才算点：按下和松手都落在同一个框里才触发，按着时这个框画成「按下去」，滑出去再松手 = 取消。
         static int ptrFrame = -1, ptrFinger = -1, eatFrame = -1;
-        static bool ptrDown, ptrUp, ptrEaten, tapUsed;
+        static bool ptrDown, ptrUp, ptrEaten, tapUsed, pressBuzzed;
+
+        /// <summary>手指刚按到一个按钮上时调一次（GameRoot 接成轻震动）。</summary>
+        public static System.Action OnPress;
         static Vector2 ptrStart, ptrNow;   // 屏幕坐标（左下原点）
         static Rect heldRect;              // 按着的按钮（Repaint 里由第一个命中的 Clicked 认领；按钮先画后判，所以画的时候看上一帧认领的）
         static int heldFrame = -1, handledFrame = -1;
@@ -404,6 +433,7 @@ namespace LiuBeiRPG.Game
         {
             ptrDown = true; ptrFinger = finger; ptrStart = ptrNow = pos;
             ptrEaten = eatFrame == Time.frameCount;
+            pressBuzzed = false;
         }
 
         /// <summary>这一下按压已经被别处用掉了（比如地图上的「菜单」钮按下就开菜单）：松手时别再点到新冒出来的按钮。</summary>
@@ -425,7 +455,11 @@ namespace LiuBeiRPG.Game
             tapUsed = true;   // 这一帧被这个框认领了，后面的框（包住它的整行、整屏）不再响应
             if (ptrDown)
             {
-                if (sfx != null && r.height <= 130 && r.width * r.height < VW * VH * 0.2f) { heldRect = r; heldFrame = Time.frameCount; }
+                if (sfx != null && r.height <= 130 && r.width * r.height < VW * VH * 0.2f)
+                {
+                    heldRect = r; heldFrame = Time.frameCount;
+                    if (!pressBuzzed) { pressBuzzed = true; if (OnPress != null) OnPress(); }   // 按下去那一下震一震
+                }
                 return false;
             }
             if (sfx != null) Sfx.Play(sfx);

@@ -47,6 +47,7 @@ namespace LiuBeiRPG.Game
             if (instance != null && instance != this) { Destroy(gameObject); return; }
             instance = this;
             DontDestroyOnLoad(gameObject);
+            Gfx.OnPress = () => { if (vibrateEnabled) VibrateTap(); };   // 按钮按下：轻震（设置里关了震动就不震）
             useGUILayout = false;   // 不用 GUILayout：省掉每帧 OnGUI 的 Layout 那一遍（界面全部重算一次），点击改在 Repaint 里判（Gfx.Clicked）
             Application.targetFrameRate = 60;
             LoadSettings();

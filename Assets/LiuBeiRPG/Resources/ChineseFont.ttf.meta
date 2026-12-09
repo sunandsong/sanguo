@@ -9,8 +9,9 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Arial Unicode MS
-  fallbackFontReferences: []
+  - Alimama FangYuanTi
+  fallbackFontReferences:
+  - {fileID: 12800000, guid: 271869607be041fb95844f61ee56123c, type: 3}
   customCharacters: 
   fontRenderingMode: 0
   ascentCalculationMode: 1

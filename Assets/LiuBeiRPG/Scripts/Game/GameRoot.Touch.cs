@@ -76,7 +76,8 @@ namespace LiuBeiRPG.Game
                     if ((p - BtnPos).magnitude < BtnR + 14)
                     {
                         holding = true; pressBtn = t.fingerId;
-                        Gfx.EatPress();   // 按下就开了菜单 / 对话：这根手指松开时别点到新冒出来的按钮
+                        Gfx.EatPress();
+                        if (vibrateEnabled) VibrateTap();   // 按下就开了菜单 / 对话：这根手指松开时别点到新冒出来的按钮
                         if (btnTalk)
                         {
                             // 人在侧面或背后：先转过去面向他，再走「确定」那条路（Investigate）

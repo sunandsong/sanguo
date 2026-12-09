@@ -12,6 +12,8 @@ namespace LiuBeiRPG.Game
             if (!Application.isEditor) Handheld.Vibrate();
 #endif
         };
+        /// <summary>按按钮时的轻震动（比 Vibrate 轻）。微信包由 WxGlue 换成 wx.vibrateShort(light)；其它平台没有轻震，不震。</summary>
+        public static Action VibrateTap = () => { };
         public static Action ExitGame = () => Application.Quit();
 
         const string MusicPref = "set_music", EffectsPref = "set_sfx", VibratePref = "set_vibrate";

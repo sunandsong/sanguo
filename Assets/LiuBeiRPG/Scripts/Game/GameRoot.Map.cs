@@ -565,7 +565,7 @@ namespace LiuBeiRPG.Game
             World.PuppetOutlined(a, foot, scale, dead ? new Color(0.5f, 0.5f, 0.5f) : Gfx.Hex(map.Light), waterY,
                 ol > 0 ? OutlineDirs : null, 1.2f / tile, new Color(0.14f, 0.09f, 0.06f, ol));
         }
-        const float CamZoom = 1.3f;    // 地图镜头拉远倍数（1 = 原来的 21×14 格大小）
+        const float CamZoom = 1.6f;    // 地图镜头拉远倍数（1 = 原来的 21×14 格大小）
         const float OutlineFar = 5f;   // 离主角几格以外不描边（再往里 1 格是淡出区）
         /// <summary>描边方向：电脑上 8 个方向；手机上只取 4 个斜方向，人物的 draw call 少一半，1 像素多的描边看不出差别。</summary>
         static readonly Vector2[] OutlineDirs = Application.isMobilePlatform

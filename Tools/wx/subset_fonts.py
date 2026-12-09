@@ -12,7 +12,7 @@ for f in list(root.rglob('*.cs')) + list(root.rglob('*.txt')):
     chars |= set(f.read_text(encoding='utf-8', errors='ignore'))
 chars = {c for c in chars if c.isprintable() or c == '　'}
 
-for rel in ['Resources/ChineseFont.ttf', 'Resources/Fonts/BrushFont.ttf']:
+for rel in ['Resources/ChineseFont.ttf', 'Resources/Fonts/FallbackFont.ttf', 'Resources/Fonts/BrushFont.ttf']:
     path = root / rel
     before = path.stat().st_size
     opts = subset.Options()
